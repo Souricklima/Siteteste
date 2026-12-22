@@ -72,7 +72,7 @@ export function fazBoneco(nome, cor, guarda) {
 // Bikes: quadro grosso, pneu gordo e cesta na frente
 export function fazBike(v, i) {
   const g = new THREE.Group(), mat = toonVivo(), c = v.cor, junta = fn => { const L = new Lote3D(); fn(L); return L.malha(mat, TRACO); };
-  g.rodas = [.62, -.62].map(z => { const r = new THREE.Group(); r.position.set(0, .4, z); r.add(junta(L => { if (v.motor) { L.põe(CIL, 0, 0, 0, .38, .24, .38, NANQUIM, 0, 0, PI / 2); L.põe(CIL, 0, 0, 0, .18, .28, .18, 0xf2efe6, 0, 0, PI / 2); return; } L.põe(ARO, 0, 0, 0, 1.12, 1.08, 1.08, 0x2a2433); L.traco = false; for (const a of [0, PI / 3, -PI / 3]) L.caixa(0, -.025, 0, .035, .05, .68, 0xe8e2d4, 0, a); L.bola(0, 0, 0, .09, .09, .09, 0xffc93c); })); g.add(r); return r; });
+  g.rodas = [.62, -.62].map(z => { const r = new THREE.Group(); r.position.set(0, .4, z); r.rotation.order = 'YXZ'; r.add(junta(L => { if (v.motor) { L.põe(CIL, 0, 0, 0, .38, .24, .38, NANQUIM, 0, 0, PI / 2); L.põe(CIL, 0, 0, 0, .18, .28, .18, 0xf2efe6, 0, 0, PI / 2); return; } L.põe(ARO, 0, 0, 0, 1.12, 1.08, 1.08, 0x2a2433); L.traco = false; for (const a of [0, PI / 3, -PI / 3]) L.caixa(0, -.025, 0, .035, .05, .68, 0xe8e2d4, 0, a); L.bola(0, 0, 0, .09, .09, .09, 0xffc93c); })); g.add(r); return r; });
   g.add(junta(L => {
     const cx = (x, y, z, sx, sy, sz, cor, rx) => L.põe(BOX, x, y, z, sx, sy, sz, cor, 0, rx);
     if (v.motor) { cx(0, .5, 0, .46, .2, 1, c); cx(0, .76, -.42, .5, .5, .72, c); cx(0, 1.05, -.36, .44, .14, .74, NANQUIM); cx(0, .86, .56, .52, .8, .16, c); L.põe(BOLA, 0, 1.18, .66, .16, .16, .12, 0xffe9a0); cx(0, .72, -.8, .3, .12, .06, 0xffb020); }

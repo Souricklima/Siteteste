@@ -180,7 +180,7 @@ export function dirigir(J, a, dt) {
   if (d < (fim ? 0.9 : 2.2)) { b.rota.shift(); return; }
   let ang = atan2(dx, dz);
   // travou? sai de lado por um instante
-  b.parado = hypot(a.vx, a.vz) < 0.8 && a.monta <= 0 ? (b.parado || 0) + dt : 0;
+  b.parado = hypot(a.vx, a.vz) < 0.8 ? (b.parado || 0) + dt : 0;
   if (b.parado > 0.9) { b.travou = (b.travou || 0) + 1; b.desvio = 0.5; b.lado = J.rnd() < 0.5 ? 2 : -2; b.parado = 0; b.tRota = 0; }
   if (b.desvio > 0) { b.desvio -= dt; ang += b.lado; }
   if (a.guarda && b.est === 'ronda') { i.mx = sin(ang) * 0.6; i.mz = cos(ang) * 0.6; return; }

@@ -5,7 +5,7 @@ const { atan2, sin, cos, abs, hypot, min, max } = Math;
 
 export function criarAjuda(J) {
   const eu = J.eu, A = { alvo: null, puxa: 0, espera: 0, golpe: 'chute', marcado: null, ima: 0.6, mirando: false };
-  const alcance = () => eu.modo === 'pe' ? CFG.chuteAPe : CFG.chuteBike;
+  const alcance = () => CFG.chute;
   const para = b => atan2(b.x - eu.x, b.z - eu.z);
   const adianta = (b, vel) => { const t = min(1, dist(eu, b) / vel); return atan2(b.x + b.vx * t - eu.x, b.z + b.vz * t - eu.z); };
 
@@ -38,7 +38,7 @@ export function criarAjuda(J) {
     if (A.espera > 0) { A.espera -= dt; if (b && d <= alcance()) { i.chuta = true; A.espera = 0; } }
 
     // encostou correndo em quem tem pedido: puxa
-    const o = b && J.roubavel(eu, b), pode = o && d <= CFG.alcanceRoubo && eu.v >= CFG.velRoubo && o.prot <= 0 && eu.cdRoubo <= 0 && eu.monta <= 0 && abs(dif(para(b), eu.rumo)) < 2.1;
+    const o = b && J.roubavel(eu, b), pode = o && d <= CFG.alcanceRoubo && eu.v >= CFG.velRoubo && o.prot <= 0 && eu.cdRoubo <= 0 && abs(dif(para(b), eu.rumo)) < 2.1;
     A.puxa = pode ? A.puxa + dt / 0.22 : max(0, A.puxa - dt * 5);
     if (A.puxa >= 1) { i.rouba = true; A.puxa = 0; }
 
