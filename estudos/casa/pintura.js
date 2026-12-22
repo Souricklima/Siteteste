@@ -1,6 +1,7 @@
 // Pintura à mão das texturas: a mesma receita da cabeça do personagem.
 // Base em degradê, sombra vinho de borda dura, lascas de luz e traço escuro afinado.
-let s=7; export const semeia=n=>{s=n}; export const R=(a=0,b=1)=>{s=(s*16807)%2147483647;return a+(b-a)*(s/2147483647)};
+let s=7; export const semeia=n=>{s=n}; let lp=0; export const limpa=v=>{lp=v}; // limpa: sem rachadura nem mofo
+ export const R=(a=0,b=1)=>{s=(s*16807)%2147483647;return a+(b-a)*(s/2147483647)};
 const VI=a=>`rgba(58,16,40,${a})`, LU=a=>`rgba(255,228,176,${a})`;
 const poli=(c,p,cor)=>{c.fillStyle=cor;c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.fill()};
 export function risco(c,x,y,L,ang,w,cor,curva=0){ // traço que nasce e morre fino
@@ -25,7 +26,7 @@ export function borda(c,w,h,a=.55,e=5){ // quina gasta e iluminada
     for(let t=R(0,.05);t<.96;){const d=R(.08,.3);risco(c,x+Math.cos(an)*L*t,y+Math.sin(an)*L*t,L*Math.min(d,1-t),an,e*R(.5,1.1),LU(a*R(.6,1)));t+=d+R(.01,.06)}
   for(let t=0;t<1;t+=.2)risco(c,w*t,h-e*.5,w*.22,0,e*.9,VI(a*.8));
 }
-export function racha(c,x,y,L,ang,g=3,f=1){
+export function racha(c,x,y,L,ang,g=3,f=1){if(lp)return;
   let p=[[x,y]];const k=6;for(let i=0;i<k;i++){ang+=R(-.75,.75);x+=Math.cos(ang)*L/k;y+=Math.sin(ang)*L/k;p.push([x,y]);if(f&&i>1&&R()>.62)racha(c,x,y,L*.35,ang+R(.6,1.1)*(R()>.5?1:-1),g*.6,0)}
   const lado=(o,cor,gg)=>{const a=[],b=[];p.forEach((q,i)=>{const e=gg*(1-i/k);a.push([q[0]-e+o,q[1]+o]);b.unshift([q[0]+e+o,q[1]+e*.4+o])});poli(c,a.concat(b),cor)};
   lado(g*.9,LU(.4),g*.8);lado(0,'#3a1428',g);
@@ -50,7 +51,7 @@ export function parede(c,w,h,cor,bar,{jan=[],falhas=[],rachas=[],esc=1}={}){
   if(bar){const y=h*.76;c.fillStyle=bar;c.beginPath();c.moveTo(-9,y+4);for(let i=0;i<=8;i++)c.lineTo(w*i/8,y+R(-5,5));c.lineTo(w+9,h+9);c.lineTo(-9,h+9);c.fill();
     for(let i=0;i<9;i++)mancha(c,R(0,w),R(y+20,h),w*R(.05,.14),h*R(.03,.07),i%2?VI(.1):LU(.12));
     for(let i=0;i<8;i++)risco(c,w*i/8,y+R(-2,3),w*.13,0,3.4,LU(.6));for(let i=0;i<8;i++)risco(c,w*i/8,y-6+R(-2,3),w*.14,0,2.4,VI(.4));
-    for(let i=0;i<16;i++){const x=R(0,w),l=h*R(.05,.15);poli(c,[[x,h+9],[x+R(10,26),h-l],[x+R(30,70),h+9]],'rgba(92,40,44,.33)')}}
+    for(let i=0;i<16;i++){const x=R(0,w),l=h*R(.05,.15);poli(c,[[x,h+9],[x+R(10,26),h-l],[x+R(30,70),h+9]],lp?VI(.10):'rgba(92,40,44,.33)')}}
   // sombra dura do beiral, como a pálpebra dele
   const z=[[-9,-9],[w+9,-9]];for(let i=7;i>=0;i--)z.push([w*i/7,h*(.125+(i%2?.035:0)+R(-.012,.012))]);poli(c,z,VI(.34));
   for(const [x,y,ww,hh] of jan){ // olheira embaixo da janela
@@ -69,7 +70,7 @@ export function telha(c,w,h,cor){ // u atravessa a curva, v desce a telha
   const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,VI(.5));g.addColorStop(.3,VI(0));g.addColorStop(.62,VI(0));g.addColorStop(1,VI(.6));c.fillStyle=g;c.fillRect(-9,-9,w+18,h+18);
   poli(c,[[w*.3,h*.3],[w*.42,h*.24],[w*.47,h*.62],[w*.43,h*.97],[w*.31,h*.94],[w*.34,h*.6]],LU(.3));
   lasca(c,w*.4,h*.96,h*.5,-Math.PI/2,7,.65);for(let i=0;i<3;i++)risco(c,w*R(.1,.85),h*R(.3,.6),h*.4,Math.PI/2,2.5,VI(.35));
-  if(R()>.4)mancha(c,w*R(.2,.8),h*R(.5,.9),w*.12,h*.05,'rgba(84,96,58,.45)');
+  if(R()>.4&&!lp)mancha(c,w*R(.2,.8),h*R(.5,.9),w*.12,h*.05,'rgba(84,96,58,.45)');
   for(let t=0;t<1;t+=.17)risco(c,w*t,h-5,w*.2,0,6,LU(.75));if(R()>.5)racha(c,w*R(.3,.7),h,h*.4,-1.57,2.6,0);
 }
 export function madeira(c,w,h,cor){

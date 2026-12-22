@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Casa reta</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#b0c2c9;color:#2a0d1c;font:600 15px/1.2 system-ui,sans-serif}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#b{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px 16px;justify-content:center;flex-wrap:wrap;padding:0 10px;pointer-events:none}
+[role=group]{display:flex;align-items:center;pointer-events:auto;background:#34182c;border-radius:12px;padding:3px;color:#fff3dc}[role=group] span{padding:0 6px 0 12px}button{font:inherit;color:#fff3dc;background:none;border:0;border-radius:9px;min-height:44px;padding:0 13px;cursor:pointer}button[aria-pressed=true]{background:#ffb74a;color:#34182c}button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+#m{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.min.js"}}</script></head><body><div id="m">Carregando a casa</div>
+<div id="b"><div role="group" aria-label="Vista" data-g="vista"><button data-v="frente">Casa</button><button data-v="perto">Perto</button><button data-v="cima">De cima</button></div><div role="group" aria-label="Altura do personagem" data-g="alt"><span>Altura</span><button data-v="1.6">1,60</button><button data-v="1.75">1,75</button><button data-v="1.9">1,90</button></div></div>
+<script type="module">
+import {cria} from './cena.js';const $=i=>document.getElementById(i);
+try{
+const c=await cria('./',{w:innerWidth,h:innerHeight,dpr:Math.min(devicePixelRatio,2)}),tela=c.re.domElement;tela.setAttribute('aria-label','Casa em 3D com o personagem na calçada. Arraste para girar.');document.body.prepend(tela);
+const VI={frente:{a:.30,e:.10,L:13.2,A:8,x:-.6,y:2.35,z:.4},perto:{a:.12,e:.03,L:6.6,A:4.5,x:.1,y:1.6,z:1.5},cima:{a:.5,e:.55,L:14.5,A:10,x:-.4,y:1.2,z:.2}};
+const E={vista:'frente',alt:'1.75'};let v,sujo=true;
+const mede=()=>{c.mede(innerWidth,innerHeight,Math.min(devicePixelRatio,2));sujo=true};addEventListener('resize',mede);
+function desenha(){const ar=innerWidth/innerHeight,t=Math.tan(Math.PI/12),D=Math.max(v.A/2/t,v.L*(ar<1?.8:1)/2/t/ar)*v.k,ce=Math.cos(v.e),y=v.y-(ar<1?.4:.35);c.cam.position.set(v.x+Math.sin(v.a)*ce*D,Math.max(.3,y+Math.sin(v.e)*D),v.z+Math.cos(v.a)*ce*D);c.cam.lookAt(v.x,y,v.z);c.desenha();window.pronto=(window.pronto||0)+1}
+function aplica(g){if(g!='alt')v={...VI[E.vista],k:1};c.boneco(-.95,.16,3.05,+E.alt);document.querySelectorAll('[data-g]').forEach(o=>o.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',E[o.dataset.g]===b.dataset.v)));sujo=true}
+document.querySelectorAll('[data-g] button').forEach(b=>b.onclick=()=>{const g=b.parentNode.dataset.g;E[g]=b.dataset.v;aplica(g)});if(!c.tem)document.querySelector('[data-g=alt]').remove();aplica();
+const pt=new Map();let dist=0;const zoom=q=>{v.k=Math.min(1.6,Math.max(.35,v.k*q));sujo=true};
+tela.onpointerdown=e=>{pt.set(e.pointerId,e);tela.setPointerCapture(e.pointerId);dist=0};tela.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;if(pt.size===1){v.a-=(e.clientX-a.clientX)*.006;v.e=Math.min(1.2,Math.max(.0,v.e+(e.clientY-a.clientY)*.004))}pt.set(e.pointerId,e);if(pt.size===2){const [p,q]=[...pt.values()],D=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(dist)zoom(dist/D);dist=D}sujo=true};tela.onpointerup=tela.onpointercancel=e=>{pt.delete(e.pointerId);dist=0};
+tela.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+c.re.setAnimationLoop(()=>{if(sujo){sujo=false;desenha()}});$('m').remove();window.v=()=>v;
+}catch(e){console.error(e);$('m').textContent='Não consegui abrir a casa neste aparelho. Tente em outro navegador.'}
+</script></body></html>
