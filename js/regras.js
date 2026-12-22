@@ -7,15 +7,15 @@ import { pensar, dirigir } from './bots.js';
 export const CFG = {
   agressao: 1,             // multiplica a chance de golpe dos bots
   maxPedidos: 4,            // pedidos vivos ao mesmo tempo (são 9 jogadores)
-  novoPedido: [18, 26],      // segundos entre pedidos em cada pizzaria
-  tempoChamada: 25,         // para voltar ao balcão quando a senha é chamada
+  novoPedido: [12, 18],      // segundos entre pedidos em cada pizzaria
+  tempoChamada: 35,         // para voltar ao balcão quando a senha é chamada
   chancePremium: 0.75,
   pesoCarga: 0.8,          // quem carrega pedido anda mais devagar: dá para alcançar
   folegoCarga: 1.7,         // e cansa mais rápido
   distMin: 100,              // distância mínima da pizzaria até o cliente
   tombo: 1.2, lento: 3, imune: 1.8, lentidao: 0.5,
   chuteAPe: 3, chuteBike: 2.5, esperaChute: 1.1,
-  alcanceRoubo: 2.6, velRoubo: 4.5, esperaRoubo: 1.4, protecaoRoubo: 1.6,
+  alcanceRoubo: 3, velRoubo: 4.5, esperaRoubo: 1.4, protecaoRoubo: 1.6,
   dano: { chute: 24, pau: 18, linha: 30, roubo: 8 }, // tira da barra do pedido
   velPau: 23, maxPaus: 3,
   bravo: 6, avisos: 2,      // segundos de porta fechada; brigas na porta até cancelar
@@ -55,10 +55,10 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
 
   const novoAtor = (nome, cor, x, z, bot) => ({
     id: J.atores.length, nome, cor, x, z, rumo: 0, v: 0, vx: 0, vz: 0, kx: 0, kz: 0, modo: 'bike', veic: 0,
-    folego: 1, cansado: false, caido: 0, lento: 0, imune: 0, monta: 0, cdChute: 0, cdRoubo: 0, cdPau: 0, cdLinha: 0, cdBatida: 0,
+    folego: 1, cansado: false, querBike: true, caido: 0, lento: 0, imune: 0, monta: 0, cdChute: 0, cdRoubo: 0, cdPau: 0, cdLinha: 0, cdBatida: 0,
     paus: 1, linhas: 1, maxLinhas: 1, estrago: 0, tEstrago: 0, pedido: null, senha: null, entrega: 0,
     dinheiro: 0, casa: false, bike: { x, z, rumo: 0 }, bot, anim: { chute: 0, pau: 0, roubo: 0 },
-    input: { mx: 0, mz: 0, corre: false }, stats: { proprias: 0, roubadas: 0, ganho: 0, tombos: 0, roubos: 0, derrubou: 0, senhas: 0, tEspera: 0, tCarga: 0, tTotal: 0 },
+    input: { mx: 0, mz: 0, corre: false }, stats: { proprias: 0, roubadas: 0, ganho: 0, tombos: 0, tentou: 0, roubos: 0, derrubou: 0, senhas: 0, tEspera: 0, tCarga: 0, tTotal: 0 },
   });
   const ini = mundo.pizzarias[0].L.P(19, 4);
   const eu = novoAtor('Você', 0xffffff, ini[0], ini[1], null);
@@ -94,9 +94,18 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     }
     if (z.pronto && !z.chamada && z.fila.length) { const s = z.fila.shift(); z.chamada = { ...s, t: CFG.tempoChamada }; emite('chamou', { a: s.a, z, num: s.num }); }
     if (z.chamada) {
+      const c = z.chamada.a; if (!c.pedido && c.caido <= 0 && dist(c, z.p.balcao) < 3.4) return retira(z);
       z.chamada.t -= dt;
       if (z.chamada.t <= 0) { const a = z.chamada.a; a.senha = null; z.chamada = null; emite('perdeuSenha', { a, z }); }
     }
+  }
+  // Senha pelo app: de qualquer lugar do bairro, uma por vez.
+  J.pedirSenha = (a, z) => {
+    if (a.senha) return false;
+    a.senha = { z, num: z.prox++ }; z.fila.push({ a, num: a.senha.num }); a.stats.senhas++; emite('senha', { a, z, num: a.senha.num }); return true;
+  };
+  function retira(z) { // chegou no balcão com a senha chamada: sai com o pedido, sem apertar nada
+    const a = z.chamada.a, o = z.pronto; z.pronto = null; z.chamada = null; a.senha = null; o.noBalcao = false; o.tirou = a; pega(o, a); a.imune = max(a.imune, 3); o.protegido = 3; emite('retirou', { a, o, z });
   }
   const largaSenha = a => { if (!a.senha) return; const z = a.senha.z; z.fila = z.fila.filter(s => s.a !== a); if (z.chamada?.a === a) z.chamada = null; a.senha = null; };
 
@@ -107,9 +116,8 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
       if (hypot(p.x - a.x, p.z - a.z) > p.r) continue;
       if (p.tipo === 'balcao') {
         const z = J.pizz[p.pz.id];
-        if (a.senha && z.chamada?.a === a) return a.pedido ? { tipo: 'nada', txt: 'Entregue o que você já tem' } : { tipo: 'retirar', z, txt: 'Retirar pedido' };
-        if (a.senha) return a.senha.z === z ? { tipo: 'nada', txt: `Senha ${a.senha.num}: aguarde` } : { tipo: 'nada', txt: `Sua senha é da ${a.senha.z.nome}` };
-        return a.pedido ? { tipo: 'nada', txt: 'Entregue o que você já tem' } : { tipo: 'senha', z, txt: 'Pegar senha' };
+        if (a.senha?.z === z) return { tipo: 'nada', txt: a.pedido && z.chamada?.a === a ? 'Entregue antes o que você já tem' : `Senha ${a.senha.num}: aguarde` };
+        if (!a.senha && !a.pedido) return { tipo: 'senha', z, txt: 'Pegar senha' };
       }
       if (p.tipo === 'mural') return { tipo: 'mural', z: J.pizz[p.pz.id], txt: 'Ver mural de clientes' };
       if (p.tipo === 'oficina') return { tipo: 'oficina', txt: 'Abrir oficina' };
@@ -120,10 +128,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   };
   J.agir = a => {
     const c = J.contexto(a); if (!c) return null;
-    if (c.tipo === 'senha') { a.senha = { z: c.z, num: c.z.prox++ }; c.z.fila.push({ a, num: a.senha.num }); a.stats.senhas++; emite('senha', { a, z: c.z, num: a.senha.num }); }
-    else if (c.tipo === 'retirar') {
-      const o = c.z.pronto; c.z.pronto = null; c.z.chamada = null; a.senha = null; o.noBalcao = false; o.tirou = a; pega(o, a); a.imune = max(a.imune, 3); o.protegido = 3; emite('retirou', { a, o, z: c.z });
-    }
+    if (c.tipo === 'senha') J.pedirSenha(a, c.z);
     return c;
   };
   J.comprar = (a, o, i) => {
@@ -187,7 +192,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   }
   function chuta(a) {
     if (a.cdChute > 0 || a.caido > 0 || a.monta > 0) return;
-    a.cdChute = CFG.esperaChute; a.anim.chute = 0.35; emite('chute', { a });
+    a.stats.tentou++; a.cdChute = CFG.esperaChute; a.anim.chute = 0.35; emite('chute', { a });
     const alvo = melhorAlvo(a, a.modo === 'pe' ? CFG.chuteAPe : CFG.chuteBike, 1.9);
     if (alvo) { a.anim.lado = dif(atan2(alvo.x - a.x, alvo.z - a.z), a.rumo) > 0 ? 1 : -1; if (acerta(a, alvo, 'chute')) J.totais.chutes++; }
   }
@@ -204,7 +209,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   }
   function lanca(a, mira) {
     if (a.cdPau > 0 || a.paus < 1 || a.caido > 0 || a.monta > 0) return;
-    a.paus--; a.cdPau = 0.8; a.anim.pau = 0.35;
+    a.stats.tentou++; a.paus--; a.cdPau = 0.8; a.anim.pau = 0.35;
     let ang = mira ?? a.rumo, m = null, mp = 0.42;
     for (const b of J.atores) { // ajuda na mira: puxa para o alvo mais central, já descontando o movimento
       if (b === a || b.caido > 0) continue; const d = dist(a, b); if (d > 22) continue;
@@ -218,14 +223,14 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   function armaLinha(a) {
     if (a.caido > 0 || a.monta > 0) return;
     if (a.linhas < 1) return emite('semLinha', { a });
-    if (a.modo !== 'pe') return emite('desca', { a });
-    const l = mundo.beco(a.x, a.z, a.rumo); if (!l) return emite('foraBeco', { a });
+    // solta a linha logo atrás, sem descer da bike: serve de armadilha e de fuga
+    const l = mundo.beco(a.x - sin(a.rumo) * 1.2, a.z - cos(a.rumo) * 1.2); if (!l) return emite('foraBeco', { a });
     a.linhas--; J.linhas.push({ ...l, a, t: 100 }); emite('armou', { a });
   }
   function alternaBike(a) {
     if (a.caido > 0 || a.monta > 0) return;
-    if (a.modo === 'bike') { a.modo = 'pe'; a.bike = { x: a.x, z: a.z, rumo: a.rumo }; a.v = min(a.v, 5); emite('desceu', { a }); }
-    else { const perto = dist(a, a.bike) < 3.5; a.monta = perto ? 0.3 : 1.6; emite(perto ? 'subiu' : 'chamouBike', { a }); }
+    if (a.modo === 'bike') { a.querBike = false; a.modo = 'pe'; a.bike = { x: a.x, z: a.z, rumo: a.rumo }; a.v = min(a.v, 5); emite('desceu', { a }); }
+    else { a.querBike = true; const perto = dist(a, a.bike) < 3.5; a.monta = perto ? 0.3 : 1.6; emite(perto ? 'subiu' : 'chamouBike', { a }); }
   }
 
   // ---------- movimento ----------
@@ -283,6 +288,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
       if (a.linhas + J.linhas.filter(l => l.a === a).length < a.maxLinhas) { a.cdLinha += dt; if (a.cdLinha > 8) { a.linhas++; a.cdLinha = 0; } }
       if (a.monta > 0) { a.monta -= dt; if (a.monta <= 0) { a.monta = 0; a.modo = 'bike'; } }
       if (a.bot) { a.bot.tick -= dt; if (a.bot.tick <= 0) { a.bot.tick = 0.2; pensar(J, a, 0.2); } dirigir(J, a, dt); }
+      if (a.modo === 'pe' && a.querBike && a.caido <= 0 && a.monta <= 0) alternaBike(a); // levantou, já sobe na bike
       const i = a.input;
       if (i.bike) alternaBike(a); if (i.chuta) chuta(a); if (i.rouba) rouba(a); if (i.lanca) lanca(a, i.mira); if (i.linha) armaLinha(a);
       i.bike = i.chuta = i.rouba = i.lanca = i.linha = false;
@@ -327,6 +333,6 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
       } else a.entrega = max(0, a.entrega - dt * 2);
     }
   };
-  J.largaSenha = largaSenha;
+  J.largaSenha = largaSenha; J.novoBeco = a => mundo.beco(a.x - sin(a.rumo) * 1.2, a.z - cos(a.rumo) * 1.2);
   return J;
 }

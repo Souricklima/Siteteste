@@ -128,6 +128,7 @@ export function criarCena(canvas, J) {
     peca(LOTE / 2, LOTE / 2, -.05, LOTE, LOTE, .1, 0xd9cdb8); for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) peca(1 + i * 2, .95 + j * 1.87, 0, 2, 1.87, .08, (i + j) % 2 ? 0xfdf6e4 : p.cor);
     peca(.3, 7.5, 0, .6, 15, 4.6, 0xfdf0d2); peca(5.5, .3, 0, 11, .6, 4.6, 0xfdf0d2); peca(3.2, 8.75, 0, 1.2, 7.5, 1.1, 0x8a5a3c); peca(3.2, 8.75, 1.1, 1.5, 7.8, .14, 0xfdf6e4);
     peca(1.5, 4.4, 0, 1.6, 2.6, 2.4, 0xb5563c); peca(2.3, 4.4, .8, .1, 1.3, .8, 0xffa030); // forno
+    peca(2.2, 1.7, 0, 3.1, 1.9, 1.15, 0x8a5a3c); peca(2.2, 1.7, 1.15, 2.2, 1.3, .7, 0xd99a4e); // caixotes
     for (let i = 0; i < 8; i++) peca(2.4, .95 + i * 1.87, 3.9, 4.6, 1.87, .3, i % 2 ? 0xfdf6e4 : p.cor); // toldo
     { const [x, z] = P(3.2, 11), q = L; q.caixa(x, 1.25, z, 1, .22, 1, 0xe8d3ae); q.caixa(x, 1.47, z, 1, .22, 1, 0xe8d3ae); }
     { const [x, z] = P(1.7, 8.6); L.cil(x, 0, z, .45, 1.3, 0xffffff); L.cil(x, 1.3, z, .3, .5, 0xd99a6c); L.cil(x, 1.8, z, .42, .5, 0xffffff); } // pizzaiolo
@@ -190,7 +191,7 @@ export function criarCena(canvas, J) {
   const voando = pool(() => { const g = new THREE.Group(); mk(g, C12, madeira, 0, 0, 0, .1, 1.2, .1).rotation.z = PI / 2; return g; });
   const linhas = pool(() => new THREE.Mesh(CX, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })));
   const disco = (r, cor, op, dentro = 0) => { const m = new THREE.Mesh(new THREE.RingGeometry(dentro, r, 48).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: op, depthWrite: false })); m.position.y = .13; m.visible = false; S.add(m); return m; };
-  const dSeguro = disco(RAIO_SEGURO, 0x2fd07a, .6), dVista = disco(RAIO_VISTA, 0xffc93c, .5, RAIO_VISTA - .35), dPonto = disco(1.6, 0xffc93c, .7, 1.2);
+  const dSeguro = disco(RAIO_SEGURO, 0x2fd07a, .6), dVista = disco(RAIO_VISTA, 0xffc93c, .5, RAIO_VISTA - .35), dPonto = disco(1.6, 0xffc93c, .7, 1.2), dMira = disco(1.25, 0xe5352b, .95, .95), dPuxa = disco(.95, 0xffffff, .75);
   const feixe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x2fd07a, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, fog: false })); feixe.visible = false; S.add(feixe);
   // morador na porta
   const morador = new THREE.Group(); { morador.r = lam(0xffffff); morador.p = lam(0xffffff); morador.h = lam(0xffffff); mk(morador, C12, morador.r, 0, .75, 0, .38, 1.5, .38); mk(morador, C12, morador.p, 0, 1.72, 0, .27, .44, .27); mk(morador, C12, morador.h, 0, 2, 0, .3, .16, .3); morador.visible = false; S.add(morador); }
@@ -221,7 +222,7 @@ export function criarCena(canvas, J) {
   function tamanho() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   const ang = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * k; };
 
-  function quadro(dt, chamariz) {
+  function quadro(dt, chamariz, aj) {
     const e = J.eu, t = performance.now() / 1000; camera(dt);
     S.userData.ceu.position.set(cam.position.x, 0, cam.position.z);
     sol.target.position.set(C.x, 0, C.z); sol.position.copy(sol.target.position).add(DIR);
@@ -246,6 +247,7 @@ export function criarCena(canvas, J) {
     paus.usa(M.paus.filter(p => p.t <= 0), (g, p) => { g.position.set(p.x, .1, p.z); g.rotation.y = p.x + t * .6; });
     voando.usa(J.voando, (g, v) => { g.position.set(v.x, 1.3, v.z); g.rotation.y = t * 22; });
     linhas.usa(J.linhas, (m, l) => { m.position.set((l.x0 + l.x1) / 2, .55, (l.z0 + l.z1) / 2); m.scale.set(max(.035, l.x1 - l.x0), .035, max(.035, l.z1 - l.z0)); const d = hypot(m.position.x - e.x, m.position.z - e.z); m.material.color.set(l.a === e ? 0xffc93c : 0xffffff); m.material.opacity = l.a === e ? .95 : e.modo === 'pe' ? max(0, .7 - d * .08) : max(0, .16 - d * .02); }); // a pé dá para notar a linha dos outros
+    const al = aj?.alvo; dMira.visible = !!al; dPuxa.visible = !!al && aj.puxa > .05; if (al) { dMira.position.x = dPuxa.position.x = al.x; dMira.position.z = dPuxa.position.z = al.z; dMira.scale.setScalar(1 + sin(t * 8) * .06); dMira.material.color.set(aj.golpe === 'pau' ? 0xffc93c : 0xe5352b); dPuxa.scale.setScalar(max(.05, min(1, aj.puxa))); }
     const o = e.pedido, v = !!o && !C.titulo; dSeguro.visible = dVista.visible = feixe.visible = v; dPonto.visible = false;
     if (v) { const s = o.casa.seguro, p = o.casa.porta; dSeguro.position.x = feixe.position.x = s.x; dSeguro.position.z = feixe.position.z = s.z; dVista.position.x = p.x; dVista.position.z = p.z; const br = o.bravo > 0; dVista.material.color.set(br ? 0xe5352b : 0xffc93c); dSeguro.material.color.set(br ? 0xf0a020 : 0x2fd07a); dSeguro.scale.setScalar(1 + sin(t * 4) * .04); feixe.position.y = 20; feixe.material.opacity = min(.34, hypot(e.x - s.x, e.z - s.z) * .012); }
     else if (chamariz) { dPonto.visible = true; dPonto.position.x = chamariz.x; dPonto.position.z = chamariz.z; dPonto.scale.setScalar(1 + sin(t * 5) * .1); feixe.visible = true; feixe.position.set(chamariz.x, 20, chamariz.z); feixe.material.opacity = min(.34, hypot(e.x - chamariz.x, e.z - chamariz.z) * .012); }

@@ -12,5 +12,6 @@ export const toca = {
   pancada: () => { chiado(.18, 1, 700); nota(160, 0, .2, 'square', .7, 50); },
   dinheiro: () => [784, 988, 1175, 1568].forEach((f, i) => nota(f, i * .07, .16, 'square', .45)),
   ruim: () => { nota(330, 0, .18, 'sawtooth', .45, 260); nota(220, .18, .32, 'sawtooth', .45, 120); },
+  puxa: () => nota(640, 0, .05, 'triangle', .5, 900),
   clique: () => nota(500, 0, .05, 'square', .3),
 };

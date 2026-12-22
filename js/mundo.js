@@ -122,7 +122,7 @@ export function criarMundo() {
     const L = lote(p.q), larg = 15;
     addCaixa(L.P(0, 0), L.P(0.6, larg), 4.6);       // parede do fundo
     addCaixa(L.P(0, 0), L.P(11, 0.6), 4.6);         // parede do mural
-    addCaixa(L.P(2.6, 5), L.P(3.8, 12.5), 1.2);     // balcão
+    addCaixa(L.P(0.6, 0.6), L.P(3.8, 12.5), 1.2);     // balcão, forno e cozinha: ninguém entra
     muro(L, [11, 0], [LOTE - 2.5, 0.35]); muro(L, [0, larg], [0.35, LOTE - 2.5]);
     const b = L.P(6, 8.8), m = L.P(8.2, 2.4), v = L.P(13.6, 14.4);
     const pz = { id: i, ...p, L, larg, chao: [L.P(0, 0), L.P(12, larg)], balcao: { x: b[0], z: b[1] } };
@@ -236,7 +236,7 @@ export function criarMundo() {
 
   function noPerto(x, z) {
     const o = nos.map(n => [(n.x - x) ** 2 + (n.z - z) ** 2, n.id]).sort((a, b) => a[0] - b[0]);
-    for (let i = 0; i < 10; i++) { const n = nos[o[i][1]]; if (livre(x, z, n.x, n.z, 0.6)) return n.id; }
+    for (let i = 0; i < o.length; i++) { const n = nos[o[i][1]]; if (livre(x, z, n.x, n.z, 0.45)) return n.id; }
     return o[0][1];
   }
   // Dijkstra simples (menos de 200 nós). fatorBeco > 1 evita becos.

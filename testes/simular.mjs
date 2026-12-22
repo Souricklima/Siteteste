@@ -16,8 +16,9 @@ const MIN = +process.argv[2] || 20, s = +process.argv[3] || 1;
       if (e.tipo === 'entregou') { vidas.push(e.o.vida / e.o.max); dur.push(J.t - ini.get(e.o)); }
     }
     J.eventos.length = 0;
-    for (const a of J.atores) { if (!Number.isFinite(a.x + a.z + a.v)) throw new Error('posição inválida: ' + a.nome); if (a.bot && a.bot.parado > 0.85) travado++; if (a.bot && a.bot.papel !== 'honesto' && k % 30 === 0) est[a.bot.est] = (est[a.bot.est] || 0) + 1; }
+    for (const a of J.atores) { if (!Number.isFinite(a.x + a.z + a.v)) throw new Error('posição inválida: ' + a.nome); if (a.bot && a.bot.papel !== 'honesto' && k % 30 === 0) est[a.bot.est] = (est[a.bot.est] || 0) + 1; }
   }
+  for (const a of J.atores) travado += a.bot?.travou || 0;
   const T = J.totais, m = v => (v.reduce((a, b) => a + b, 0) / v.length || 0).toFixed(1);
   console.log(`\nsemente ${s}, ${MIN} min | pedidos ${T.pedidos} entregas ${T.entregas} (${(T.entregas / MIN).toFixed(1)}/min) por quem não retirou ${(100 * T.roubadas / T.entregas).toFixed(0)}% | cancelados ${T.cancelados} destruídos ${T.destruidos} perdidos ${T.perdidos}`);
   console.log(`  golpes: puxão ${T.roubos} chute ${T.chutes} pau ${T.paus} linha ${T.linhas} (armadas ${linhasArm()}) | espera da senha ${m(esperas)}s, entrega leva ${m(dur)}s, vida média ${(m(vidas.map(v => v * 100)))}% | senhas perdidas ${ev.perdeuSenha || 0} | batidas ${ev.bateu || 0} | travadas ${travado} | morador bravo ${ev.bravo || 0}`);

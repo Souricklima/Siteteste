@@ -38,11 +38,11 @@ function golpes(J, a, alvo, o) {
 export function pensar(J, a, dt) {
   const b = a.bot, r = J.rnd, M = J.mundo; b.tRota = (b.tRota || 0) - dt; b.t -= dt;
   if (a.caido > 0) return;
-  if (a.modo === 'pe' && a.monta <= 0 && b.est !== 'armar') a.input.bike = true;
 
   if (a.pedido) { // com pedido na mão, só pensa em entregar
     if (b.est !== 'entrega') muda(b, 'entrega');
     irPara(J, a, a.pedido.casa.no, 'casa' + a.pedido.id);
+    if (b.fuga && a.linhas && r() < 0.12 && M.beco(a.x, a.z)) a.input.linha = true; // fecha o beco atrás de si
     b.fuga = J.atores.some(x => x !== a && x.caido <= 0 && dist(a, x) < 6);
     return;
   }
@@ -66,14 +66,13 @@ export function pensar(J, a, dt) {
       if (a.senha) { muda(b, 'espera', 8); break; }
       if (x < (b.papel === 'honesto' ? 0.95 : 0.3)) {
         const z = [...J.pizz].sort((p, q) => dist(a, p.p.balcao) + p.fila.length * 45 - dist(a, q.p.balcao) - q.fila.length * 45)[r() < 0.75 ? 0 : 1];
-        muda(b, 'fila', 40, { z });
+        J.pedirSenha(a, z); muda(b, 'espera', 6 + r() * 6);
       } else muda(b, 'espera', 9);
       break;
     }
-    case 'fila': case 'buscar': {
-      const z = b.est === 'buscar' ? a.senha?.z : b.z; if (!z || b.t <= 0) { muda(b, 'ocioso', 1); break; }
+    case 'buscar': { // o balcão entrega sozinho quando o dono da senha chega
+      const z = a.senha?.z; if (!z || b.t <= 0) { muda(b, 'ocioso', 1); break; }
       irPara(J, a, z.p.no, b.est + z.id);
-      if (dist(a, z.p.balcao) < 2.6) { J.agir(a); if (!a.pedido) muda(b, 'espera', 6 + r() * 6); }
       break;
     }
     case 'espera': { // passeia perto; quem não é honesto fica de olho em quem passa
@@ -100,7 +99,7 @@ export function pensar(J, a, dt) {
       const o = b.alvo; if (!J.pedidos.includes(o) || !o.dono || b.t <= 0 || !a.linhas) { muda(b, 'emboscada', 25, { alvo: o }); break; }
       if (!b.lugar) { const L = o.casa.L, s = r() < 0.5; b.lugar = { x: quadraPos(L.bi) + (s ? L.sx * 9 : 0), z: quadraPos(L.bj) + (s ? 0 : L.sz * 9) }; }
       irAte(J, a, b.lugar, 'arma' + o.id);
-      if (dist(a, b.lugar) < 1.6) { if (a.modo === 'bike') a.input.bike = true; else { a.input.linha = true; muda(b, 'emboscada', 25, { alvo: o }); } }
+      if (dist(a, b.lugar) < 1.6) { a.input.linha = true; muda(b, 'emboscada', 25, { alvo: o }); }
       break;
     }
     case 'emboscada': {
@@ -124,8 +123,8 @@ export function dirigir(J, a, dt) {
   if (d < (fim ? 0.9 : 2.2)) { b.rota.shift(); return; }
   let ang = atan2(dx, dz);
   // travou? sai de lado por um instante
-  b.parado = a.v < 1 && a.monta <= 0 ? (b.parado || 0) + dt : 0;
-  if (b.parado > 0.9) { b.desvio = 0.5; b.lado = J.rnd() < 0.5 ? 2 : -2; b.parado = 0; b.tRota = 0; }
+  b.parado = hypot(a.vx, a.vz) < 0.8 && a.monta <= 0 ? (b.parado || 0) + dt : 0;
+  if (b.parado > 0.9) { b.travou = (b.travou || 0) + 1; b.desvio = 0.5; b.lado = J.rnd() < 0.5 ? 2 : -2; b.parado = 0; b.tRota = 0; }
   if (b.desvio > 0) { b.desvio -= dt; ang += b.lado; }
   const freia = fim && b.est !== 'caca' ? min(1, d / 4 + 0.2) : 1, cap = 0.96 * freia;
   i.mx = sin(ang) * cap; i.mz = cos(ang) * cap;

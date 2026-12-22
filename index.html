@@ -13,28 +13,27 @@
 
 <div id="hud">
   <button id="mapa" aria-label="Abrir mapa"><canvas id="mini" width="320" height="320"></canvas></button>
-  <div id="topo"><span id="grana">R$ 0</span><button id="som" aria-label="Som">Som</button><button id="menu">Menu</button></div>
+  <div id="topo"><span id="grana">R$ 0</span><button id="app" aria-expanded="false">App</button><button id="menu">Menu</button></div>
   <div id="cartao"></div>
   <div id="avisos" aria-live="polite"></div>
   <div id="setas"></div>
   <button id="contexto" hidden></button>
+  <aside id="fone" hidden aria-label="App de pedidos"></aside>
   <div id="acoes">
-    <button data-a="rouba"><b>Roubar</b><kbd>R</kbd></button>
-    <button data-a="chuta"><b>Chutar</b><kbd>Espaço</kbd></button>
-    <button data-a="lanca"><b>Pau</b><i id="nPau">1</i><kbd>Q</kbd></button>
-    <button data-a="linha"><b>Linha</b><i id="nLinha">1</i><kbd>T</kbd></button>
-    <button data-a="bike"><b id="tBike">Descer</b><kbd>F</kbd></button>
+    <button data-a="ataca"><b id="tAtaca">Chutar</b><i id="nPau">1</i><kbd>Espaço</kbd></button>
+    <button data-a="linha"><b>Linha</b><kbd>T</kbd></button>
+    <button data-a="bike"><b id="tBike">A pé</b><kbd>F</kbd></button>
   </div>
   <div id="folego"><i></i></div>
-  <div id="stick"><i></i></div>
+  <div id="base"></div><div id="stick"><i></i></div>
 </div>
 
 <main id="titulo">
   <h1>Food<br>Delivery<br>Rush</h1>
-  <p>Pegue uma senha e entregue o pedido. Ou espere alguém sair com ele e tome no caminho.</p>
+  <p>Peça uma senha no app e entregue. Ou encoste correndo em quem saiu com pedido e tome dele.</p>
   <button id="jogar" disabled>Montando o bairro…</button>
-  <p class="dica pc"><b>WASD</b> pedala, <b>Shift</b> corre, <b>mouse</b> olha, <b>E</b> usa. Com o mouse preso na tela, o clique chuta e o botão direito joga o pau.</p>
-  <p class="dica cel">Polegar esquerdo pedala (empurre até o fim para correr). Arraste à direita para olhar.</p>
+  <p class="dica pc"><b>WASD</b> pedala, <b>Shift</b> corre, <b>mouse</b> olha, <b>Espaço</b> ou clique ataca, <b>C</b> abre o app.</p>
+  <p class="dica cel">Polegar esquerdo pedala, botão grande ataca. A mira e a corrida são automáticas.</p>
 </main>
 
 <div id="painel" hidden><section role="dialog" aria-modal="true"><button id="fechar">Fechar</button><div id="corpo"></div></section></div>
