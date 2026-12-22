@@ -5,9 +5,9 @@ const AT=4096; export const tela=document.createElement('canvas'); tela.width=te
 export function azu(nome,w,h,f){ if(px+w+24>AT){px=12;py+=lin+24;lin=0} if(py+h>AT)throw Error('atlas cheio '+nome); c.save();c.translate(px,py);c.beginPath();c.rect(-9,-9,w+18,h+18);c.clip();f(c,w,h);c.restore();rc[nome]=[px/AT,1-(py+h)/AT,w/AT,h/AT];px+=w+24;lin=max(lin,h) }
 export const usado=()=>py+lin;
 export const U=(t,a,b)=>{const r=rc[t];if(!r)throw Error('sem '+t);return [r[0]+lim(a,0,1)*r[2],r[1]+lim(b,0,1)*r[3]]};
-const pos=[],nor=[],uv=[],idx=[]; let base=new T.Matrix4(); export const onde=m=>{base=m||new T.Matrix4()};
+const pos=[],nor=[],uv=[],idx=[]; let base=new T.Matrix4(); export const onde=m=>{base=m||new T.Matrix4()}; let fd=null; export const dobra=f=>{fd=f||null}; // deforma no espaço da peça: parede que abre, volume que inclina
 export const M=(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(s,s,s));
-export function poe(g,m){ const b=pos.length/3,mt=m?base.clone().multiply(m):base,ps=g.p.map(q=>q.clone().applyMatrix4(mt)),mp={},ch=ps.map(q=>`${Math.round(q.x*900)},${Math.round(q.y*900)},${Math.round(q.z*900)}`),e=V(0,0,0),f=V(0,0,0);
+export function poe(g,m){ const b=pos.length/3,ps=g.p.map(q=>{const v=q.clone();if(m)v.applyMatrix4(m);if(fd)fd(v);return v.applyMatrix4(base)}),mp={},ch=ps.map(q=>`${Math.round(q.x*900)},${Math.round(q.y*900)},${Math.round(q.z*900)}`),e=V(0,0,0),f=V(0,0,0);
   for(let i=0;i<g.i.length;i+=3){const [a,k,d]=[g.i[i],g.i[i+1],g.i[i+2]];e.subVectors(ps[k],ps[a]);f.subVectors(ps[d],ps[a]);const n=e.clone().cross(f);for(const j of [a,k,d])(mp[ch[j]]??=V(0,0,0)).add(n)}
   ps.forEach((q,i)=>{const n=(mp[ch[i]]||V(0,1,0)).clone().normalize();pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);uv.push(...g.u[i])});g.i.forEach(i=>idx.push(b+i)) }
 export function caixa(w,h,d,t,b=.025,seg=9){ const g={p:[],u:[],i:[]},D=[w,h,d],ty=typeof t==='string'?[t,t,t,t,t,t]:t;b=min(b,min(w,h,d)*.45);const lst=L=>{const a=[-L/2,-L/2+b],n=max(1,Math.round((L-2*b)/seg));for(let i=1;i<n;i++)a.push(-L/2+b+(L-2*b)*i/n);a.push(L/2-b,L/2);return a};

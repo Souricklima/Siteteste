@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bairro e personagem</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#4a3f78;color:#fff;font:600 15px/1.2 system-ui,sans-serif}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#b{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px 18px;justify-content:center;flex-wrap:wrap;padding:0 10px;pointer-events:none}
+[role=group]{display:flex;pointer-events:auto;background:#2b2350;border-radius:12px;padding:3px}button{font:inherit;color:#fff;background:none;border:0;border-radius:9px;min-height:44px;padding:0 13px;cursor:pointer}button[aria-pressed=true]{background:#ffc653;color:#2b2350}button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+@media(max-width:480px){button{padding:0 10px;font-size:14px}}
+#m{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.min.js"}}</script></head><body><div id="m">Carregando o bairro</div>
+<div id="b"><div role="group" aria-label="Luz" data-g="luz"><button data-v="manha">Manhã</button><button data-v="dia">Dia</button><button data-v="tarde">Fim de tarde</button><button data-v="noite">Noite</button></div>
+<div role="group" aria-label="Lugar" data-g="lugar"><button data-v="casa">Casa</button><button data-v="pizzaria">Pizzaria</button><button data-v="longe">De longe</button></div>
+<div role="group" aria-label="Tamanho do personagem" data-g="alt"><button data-v="1.25">Baixinho</button><button data-v="1.5">Menor</button><button data-v="1.85">Comum</button></div></div>
+<script type="module">
+import {cria} from './cena.js';const $=i=>document.getElementById(i);
+try{
+const c=await cria('./',{w:innerWidth,h:innerHeight,dpr:Math.min(devicePixelRatio,2)}),tela=c.re.domElement;tela.setAttribute('aria-label','Bairro em 3D com o personagem. Arraste para girar.');document.body.prepend(tela);
+// x,y,z = centro; L,A = largura e altura que precisam caber; p = onde ele fica
+const VI={casa:{a:.10,e:.05,L:10,A:6.6,x:-2.9,y:1.75,z:1,p:[-2.7,3.55]},pizzaria:{a:-.16,e:.05,L:9.8,A:6.9,x:6.4,y:1.95,z:1,p:[4.75,3.2]},longe:{a:.06,e:.075,L:23,A:12.4,x:1.2,y:4.1,z:0,p:[-2.7,3.55]}};
+const E={luz:'dia',lugar:'casa',alt:'1.5'};let v,sujo=true;
+const mede=()=>{c.mede(innerWidth,innerHeight,Math.min(devicePixelRatio,2));sujo=true};addEventListener('resize',mede);
+function desenha(){const ar=innerWidth/innerHeight,t=Math.tan(Math.PI*30/360),D=Math.max(v.A/2/t,v.L*(ar<1?.62:1)/2/t/ar)*v.k,ce=Math.cos(v.e),f=Math.min(1,Math.max(0,(1-v.k)/.6)),x=v.x+(v.p[0]-v.x)*f,y=v.y+(E.alt*.62-v.y)*f,z=v.z+(v.p[1]-v.z)*f;c.cam.position.set(x+Math.sin(v.a)*ce*D,Math.max(.5,y+Math.sin(v.e)*D),z+Math.cos(v.a)*ce*D);c.cam.lookAt(x,y,z);c.desenha();window.pronto=(window.pronto||0)+1}
+function aplica(g){if(g!='alt'&&g!='luz')v={...VI[E.lugar],k:1};if(g!='lugar'&&g!='alt')c.luz(E.luz);c.boneco(...v.p,+E.alt);document.querySelectorAll('[data-g]').forEach(o=>o.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',E[o.dataset.g]===b.dataset.v)));sujo=true}
+document.querySelectorAll('[data-g] button').forEach(b=>b.onclick=()=>{const g=b.parentNode.dataset.g;E[g]=b.dataset.v;aplica(g)});aplica();
+const pt=new Map();let dist=0;const zoom=q=>{v.k=Math.min(1.5,Math.max(.3,v.k*q));sujo=true};
+tela.onpointerdown=e=>{pt.set(e.pointerId,e);tela.setPointerCapture(e.pointerId);dist=0};tela.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;if(pt.size===1){v.a=Math.min(.75,Math.max(-.75,v.a-(e.clientX-a.clientX)*.004));v.e=Math.min(.8,Math.max(-.06,v.e+(e.clientY-a.clientY)*.003))}pt.set(e.pointerId,e);if(pt.size===2){const [p,q]=[...pt.values()],D=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(dist)zoom(dist/D);dist=D}sujo=true};tela.onpointerup=tela.onpointercancel=e=>{pt.delete(e.pointerId);dist=0};
+tela.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+c.re.setAnimationLoop(()=>{if(sujo){sujo=false;desenha()}});$('m').remove();window.v=()=>v;
+}catch(e){console.error(e);$('m').textContent='Não consegui abrir o bairro neste aparelho. Tente em outro navegador.'}
+</script></body></html>
