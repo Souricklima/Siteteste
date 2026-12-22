@@ -56,8 +56,8 @@ const aberto = (a, b) => [PRACA, CAMPO, MANSAO].some(q => q[0] === a && q[1] ===
 const PREDIOS = [[1, 0, -1, -1], [3, 0, 1, -1], [4, 1, -1, 1], [2, 2, -1, 1], [5, 0, 1, 1], [0, 2, -1, 1], [5, 4, -1, 1], [1, 1, 1, -1], [3, 3, 1, -1], [2, 5, 1, 1], [4, 5, -1, -1], [0, 5, -1, 1], [1, 3, 1, 1], [4, 3, -1, 1], [2, 0, -1, 1], [1, 2, -1, -1]];
 
 const COMUNS = ['Beto', 'Sandra', 'Edu', 'Marlene', 'Caio', 'Jussara', 'Toninho', 'Bia', 'Valdir', 'Rosana', 'Léo', 'Neide', 'Wagner', 'Paty', 'Ivo', 'Regina', 'Guga', 'Lurdes', 'Alan', 'Fátima', 'Rui', 'Solange', 'Zeca', 'Dalva', 'Igor', 'Marta', 'Ciro', 'Telma', 'Raul', 'Vera', 'Dudu', 'Célia', 'Hugo', 'Inês', 'Nico', 'Odete', 'Téo', 'Lia', 'Davi', 'Rute'];
-const PAREDES = [0xe9dfcf, 0xd9c7ae, 0xc9d3cf, 0xd8b9a4, 0xbfc9d6, 0xe3d7b8, 0xcdbfd0];
-const TETOS = [0xa8563f, 0x8f4a38, 0x6f6a72, 0x96705a, 0x5f6b78];
+const PAREDES = [0xf2dcb8, 0xe8b890, 0xa8cfc4, 0xe6a088, 0xa9c0da, 0xecd08a, 0xcbb0cc];
+const TETOS = [0xc8603c, 0xa84e34, 0x7a7484, 0xb8764e, 0x66788c];
 
 export function criarMundo() {
   const rnd = sorteador(20261);

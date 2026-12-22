@@ -10,7 +10,9 @@ Rodar: `npm start` (ou qualquer servidor estático nesta pasta) e abrir `index.h
 | `js/bots.js` | Decisões dos bots (honesto, ladrão, emboscador), dos guardas e nos eventos |
 | `js/ajuda.js` | Assistência de controle: mira, puxão automático, direção, corrida no toque |
 | `js/mundo.js` | Mapa, clientes premium, colisão e caminhos |
-| `js/cena.js` | Desenho em 3D |
+| `js/cena.js` | Desenho em 3D: ruas, casas, luz do dia, câmera |
+| `js/estilo.js` | Luz em degraus, contorno e as formas básicas |
+| `js/bonecos.js` | Entregadores e bikes. A tabela `GENTE` define o visual de cada um |
 | `js/main.js` | Controles, interface e progresso salvo |
 
 Medir o equilíbrio sem tela: `node testes/simular.mjs 15 1 honesto` (minutos, semente, papel do jogador).
