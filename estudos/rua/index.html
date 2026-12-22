@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rua em 3D</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#6b6e75;color:#fff;font:600 15px/1.3 system-ui,sans-serif}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#b{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;pointer-events:none}
+button{pointer-events:auto;font:inherit;color:#fff;background:#262d40;border:0;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}button[aria-pressed=true]{background:#f0c04f;color:#1d2233}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#cab{position:fixed;right:3vw;top:3vh;height:min(34vh,42vw);pointer-events:none}#cab[hidden]{display:none}#m{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.min.js"}}</script></head><body><div id="m">Carregando a rua</div><img id="cab" alt="Cabeça do personagem" hidden><div id="b"><button data-v="cima" aria-pressed="true">De cima</button><button data-v="rua" aria-pressed="false">Na rua</button><button data-v="esquina" aria-pressed="false">Esquina</button><button id="p" aria-pressed="false">Personagem</button></div>
+<script type="module">
+import {cria} from './cena.js';const $=i=>document.getElementById(i);
+try{
+const c=await cria('./',{w:innerWidth,h:innerHeight,dpr:Math.min(devicePixelRatio,2)}),tela=c.re.domElement;tela.setAttribute('aria-label','Rua em 3D. Arraste para girar.');document.body.prepend(tela);
+const VI={cima:{a:.46,e:.56,L:37,A:23.5,x:.9,y:1.2,z:.8},rua:{a:-.3,e:.1,L:14.5,A:8.8,x:2.2,y:3.1,z:0},esquina:{a:.72,e:.2,L:15,A:10,x:4.6,y:2.9,z:-.6}};let v={...VI.cima,k:1},sujo=true;
+const mede=()=>{c.mede(innerWidth,innerHeight,Math.min(devicePixelRatio,2));sujo=true};addEventListener('resize',mede);
+function desenha(){const ar=innerWidth/innerHeight,t=Math.tan(Math.PI/18),D=Math.max(v.A/2/t,Math.min(v.L,v.L*(ar<1&&v.L<20?.8:1))/2/t/ar)*v.k,ce=Math.cos(v.e);c.cam.position.set(v.x+Math.sin(v.a)*ce*D,v.y+Math.sin(v.e)*D,v.z+Math.cos(v.a)*ce*D);c.cam.far=D+90;c.cam.near=Math.max(1,D-45);c.cam.updateProjectionMatrix();c.cam.lookAt(v.x,v.y,v.z);c.desenha();window.pronto=(window.pronto||0)+1}
+const pt=new Map();let dist=0;tela.onpointerdown=e=>{pt.set(e.pointerId,e);tela.setPointerCapture(e.pointerId);dist=0};tela.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;if(pt.size===1){v.a-=(e.clientX-a.clientX)*.006;v.e=Math.min(1.35,Math.max(.03,v.e+(e.clientY-a.clientY)*.005))}pt.set(e.pointerId,e);if(pt.size===2){const [p,q]=[...pt.values()],D=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(dist)v.k=Math.min(1.5,Math.max(.25,v.k*dist/D));dist=D}sujo=true};tela.onpointerup=tela.onpointercancel=e=>{pt.delete(e.pointerId);dist=0};
+tela.addEventListener('wheel',e=>{e.preventDefault();v.k=Math.min(1.5,Math.max(.25,v.k*Math.exp(e.deltaY*.001)));sujo=true},{passive:false});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{v={...VI[b.dataset.v],k:1};document.querySelectorAll('[data-v]').forEach(o=>o.setAttribute('aria-pressed',o===b));sujo=true});
+const cab=$('cab');cab.onerror=()=>$('p').remove();cab.src='./cabeca.webp';$('p').onclick=()=>{cab.hidden=!cab.hidden;$('p').setAttribute('aria-pressed',!cab.hidden)};
+c.re.setAnimationLoop(()=>{if(sujo){sujo=false;desenha()}});$('m').remove();window.v=()=>v;
+}catch(e){console.error(e);$('m').textContent='Não consegui abrir a rua neste aparelho. Tente em outro navegador.'}
+</script></body></html>
