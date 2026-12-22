@@ -40,7 +40,7 @@ const LONGE = { porta: { x: 1e6, z: 1e6 } };
 // Hora da Pizza: junta pilha, cata do chão, ataca quem tem pilha grande e corre para a festa.
 function pensarFesta(J, a) {
   const F = J.festa, b = a.bot, r = J.rnd, M = J.mundo;
-  if (!a.pizzas) { b.levando = false; b.meta = 3 + Math.floor(r() * (b.papel === 'honesto' ? 8 : 13)); }
+  if (!a.pizzas) { b.levando = false; b.meta = 10 * (1 + Math.floor(r() * (b.papel === 'honesto' ? 4 : 3))); } // de quantas pizzarias quer juntar
   if (a.pizzas >= b.meta || (a.pizzas && F.t < dist(a, F.local) / 7 + 6)) b.levando = true;
   if (b.levando) {
     b.est = 'leva'; irPara(J, a, F.local.no, 'festa'); b.fuga = J.atores.some(x => x !== a && x.caido <= 0 && dist(a, x) < 6);
@@ -54,16 +54,19 @@ function pensarFesta(J, a) {
     const t = b.presa, k = min(1.1, dist(a, t) / 14), p = { x: t.x + t.vx * k, z: t.z + t.vz * k }; b.est = 'caca';
     irAte(J, a, M.livre(t.x, t.z, p.x, p.z) ? p : { x: t.x, z: t.z }, 'c' + Math.floor(J.t / 0.4)); b.tRota = 0.4; golpes(J, a, t, { protegido: t.protPizza, casa: LONGE }); return;
   }
-  const z = [...J.pizz].sort((p, q) => dist(a, p.p.balcao) - p.estoque * 6 - dist(a, q.p.balcao) + q.estoque * 6)[0];
-  if (a.pizzas > 2 && dist(a, z.p.balcao) > 30) { b.levando = true; return; }
-  if (b.est !== 'junta' || !b.z || (b.z.estoque < 1 && dist(a, b.z.p.balcao) < 4)) { b.est = 'junta'; b.z = z; }
-  irPara(J, a, b.z.p.no, 'junta' + b.z.id);
+  // cada um tem a sua fornada em cada pizzaria, e evita a que já tem gente indo
+  if (b.est !== 'junta' || !b.z || !J.temPizza(a, b.z)) {
+    const custo = z => dist(a, z.p.coleta) + J.atores.filter(x => x !== a && x.bot?.est === 'junta' && x.bot.z === z).length * 40, z = J.pizz.filter(z => J.temPizza(a, z)).sort((p, q) => custo(p) - custo(q))[0];
+    if (!z || (a.pizzas > 9 && dist(a, z.p.coleta) > dist(a, F.local) + 60)) { if (a.pizzas) b.levando = true; else b.rota = []; return; }
+    b.est = 'junta'; b.z = z;
+  }
+  irAte(J, a, b.z.p.coleta, 'junta' + b.z.id);
 }
 
-// Pedido especial: vai atrás do bolo; com ele na mão, segue para a mansão.
+// Pedido especial: vai atrás do bolo; com ele na mão, segue para o destino, que pode mudar.
 function pensarBolo(J, a) {
   const b = a.bot, B = J.bolo, M = J.mundo, r = J.rnd;
-  if (a.bolo) { b.est = 'bolo'; if (dist(a, M.mansao) > 2) irPara(J, a, M.mansao.no, 'mansao'); else b.rota = []; if (a.linhas && r() < 0.1 && J.novoBeco(a) && J.atores.some(x => x !== a && dist(a, x) < 12)) a.input.linha = true; return; }
+  if (a.bolo) { b.est = 'bolo'; const L = J.festa.local; if (dist(a, L) > 2) irPara(J, a, L.no, 'bolo' + L.nome); else b.rota = []; if (a.turbo >= 1 && r() < 0.3 && J.atores.some(x => x !== a && x.caido <= 0 && dist(a, x) < 7)) a.input.turbo = true; if (a.linhas && r() < 0.1 && J.novoBeco(a) && J.atores.some(x => x !== a && dist(a, x) < 12)) a.input.linha = true; return; }
   const t = B.dono; if (!t) { b.est = 'bolo'; irAte(J, a, B, 'bolo' + Math.floor(J.t / 0.9)); return; }
   if (J.atores.filter(x => x.bot?.querBolo && x !== a && dist(x, t) < dist(a, t)).length > 2) { b.est = 'bolo'; if (dist(a, t) > 22) irAte(J, a, t, 'cerca' + Math.floor(J.t / 0.9)); else b.rota = []; return; } // não vai todo mundo de uma vez
   const k = min(1.1, dist(a, t) / 14), p = { x: t.x + t.vx * k, z: t.z + t.vz * k }; b.est = 'caca'; irAte(J, a, M.livre(t.x, t.z, p.x, p.z) ? p : { x: t.x, z: t.z }, 'c' + Math.floor(J.t / 0.4)); b.tRota = 0.4; golpes(J, a, t, { protegido: B.prot, casa: LONGE });

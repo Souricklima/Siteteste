@@ -1,6 +1,6 @@
 # Food Delivery Rush (protótipo)
 
-Jogo 3D em terceira pessoa para validar o loop: pegar senha, entregar, roubar, emboscar. A cada poucos minutos entra um evento: Hora da Pizza (pilhas de pizza para a festa) ou o bolo da mansão (um item só, 3 minutos). HTML e three.js, sem etapa de build.
+Jogo 3D em terceira pessoa para validar o loop: pegar senha, entregar, roubar, emboscar. A cada poucos minutos entra um evento: Hora da Pizza (pilhas de pizza para a festa) ou o bolo especial (um item só, 3 minutos, e o destino muda quando junta gente). Um dia dura 12 minutos (`segPorHora`). HTML e three.js, sem etapa de build.
 
 Rodar: `npm start` (ou qualquer servidor estático nesta pasta) e abrir `index.html`. Não abre direto do disco, porque usa módulos.
 
@@ -15,6 +15,6 @@ Rodar: `npm start` (ou qualquer servidor estático nesta pasta) e abrir `index.h
 
 Medir o equilíbrio sem tela: `node testes/simular.mjs 15 1 honesto` (minutos, semente, papel do jogador).
 
-Conferir pulo, empinada, drift, embalo e ficha suja: `node testes/manobras.mjs`.
+Conferir pulo, empinada, drift, embalo, ficha suja, fornadas e destino do bolo: `node testes/manobras.mjs`.
 
 Comparar perseguições com e sem assistência de controle: `node testes/controles.mjs`.

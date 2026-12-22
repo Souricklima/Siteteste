@@ -3,10 +3,10 @@ import { criarMundo, METADE, QUADRA, quadraPos, N, BECO } from './mundo.js';
 import { criarJogo, CFG, VEICULOS, PRECO_CASA, PRECO_PIZZARIA } from './regras.js';
 import { criarCena } from './cena.js';
 import { retrato } from './retratos.js';
-import { som, toca, ligar } from './som.js';
+import { som, toca, ligar, circo } from './som.js';
 import { criarAjuda } from './ajuda.js';
 
-const $ = s => document.querySelector(s), { sin, cos, hypot, min, max, atan2, PI } = Math;
+const $ = s => document.querySelector(s), { sin, cos, hypot, min, max, abs, atan2, PI } = Math;
 const CHAVE = 'fdr-progresso-1';
 const le = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } };
 const reais = n => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
@@ -20,13 +20,12 @@ const V = criarCena($('#tela'), J), C = V.C;
 let jogando = false, pausado = false, painel = null;
 
 // ---------------- controles ----------------
-const tecla = new Set(), ACOES = { ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'ataca', KeyQ: 'lanca', KeyT: 'linha', KeyF: 'bike' };
+const tecla = new Set(), ACOES = { ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'pula', KeyT: 'linha', KeyF: 'bike' };
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, olho = { id: null, x: 0, y: 0, t: -9 };
 let agora = 0;
-const age = a => { if (!jogando || painel) return; if (a === 'ataca') return ajuda.ataca(); eu.input[a] = true; if (a === 'lanca') eu.input.mira = C.yaw; };
-// um botão para as duas manobras: toque curto pula, segurar empina
-let tPulo = 0; const CURTO = 170;
-const apertaPulo = () => { if (jogando && !painel) tPulo = performance.now(); }, soltaPulo = () => { if (tPulo && performance.now() - tPulo < CURTO) eu.input.pula = true; tPulo = 0; };
+const age = a => { if (!jogando || painel) return; if (a === 'ataca') return ajuda.ataca(); eu.input[a] = true; if (a === 'lanca') eu.input.mira = atan2(C.x + C.ox + sin(C.yaw) * 14 - eu.x, C.z + C.oz + cos(C.yaw) * 14 - eu.z); };
+let mirando = false; // botão direito do mouse mira; E derrapa quando não há nada para usar
+const mira = v => { mirando = ajuda.mirando = C.mira = v; if (v && !eu.paus) avisa('Sem pau. Pegue um no chão'); };
 const usa = () => { if (!jogando || painel) return; const c = J.agir(eu); if (!c) return; if (['mural', 'oficina', 'venda', 'casa'].includes(c.tipo)) abre(c.tipo, c.z); };
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (jogando) painel ? fecha() : abre('menu'); return; }
@@ -34,42 +33,43 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !painel) e.preventDefault();
   if (e.repeat) return; tecla.add(e.code);
   if (e.code === 'KeyC') return fone();
-  if (e.code === 'KeyR') return apertaPulo();
   if (aberto && /^Digit[1-9]$/.test(e.code)) return pede(+e.code[5] - 1);
   if (e.code === 'KeyM') return painel === 'mapa' ? fecha() : abre('mapa');
-  if (e.code === 'KeyE' || (e.code === 'Enter' && !painel)) { if (painel) fecha(); else usa(); return; }
+  if (e.code === 'KeyE' || (e.code === 'Enter' && !painel)) { if (painel) fecha(); else { const c = J.contexto(eu); if (c && c.tipo !== 'nada') { tecla.delete(e.code); usa(); } } return; }
   if (ACOES[e.code]) age(ACOES[e.code]);
 });
-addEventListener('keyup', e => { tecla.delete(e.code); if (e.code === 'KeyR') soltaPulo(); }); addEventListener('blur', () => { tecla.clear(); tPulo = 0; });
+addEventListener('keyup', e => { tecla.delete(e.code); }); addEventListener('blur', () => { tecla.clear(); mira(false); });
 const tela = $('#tela'), preso = () => document.pointerLockElement === tela;
 const gira = (dx, dy, k) => { C.yaw -= dx * k; C.pitch = max(-.12, min(1.1, C.pitch + dy * k * .8)); olho.t = agora; };
 tela.addEventListener('contextmenu', e => e.preventDefault());
 tela.addEventListener('pointerdown', e => {
   if (!jogando || painel) return; ligar();
   if (e.pointerType === 'mouse') {
-    if (preso()) { age(e.button === 2 ? 'lanca' : 'ataca'); return; }
+    if (preso()) return;
     olho.id = e.pointerId; olho.x = olho.x0 = e.clientX; olho.y = olho.y0 = e.clientY; olho.t0 = e.button === 0 ? performance.now() : 0;
     try { tela.requestPointerLock()?.catch?.(() => 0); } catch { /* sem travar o mouse: arrastar continua valendo */ }
-  } else if (stick.id === null && e.clientX < innerWidth * .5) {
+  } else if (e.preventDefault(), stick.id === null && e.clientX < innerWidth * .5) {
     toque = true;
     Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); const s = $('#stick'); s.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; s.firstChild.style.transform = ''; $('#base').style.visibility = 'hidden';
   } else if (olho.id === null) { olho.id = e.pointerId; olho.x = e.clientX; olho.y = e.clientY; }
   try { tela.setPointerCapture(e.pointerId); } catch { /* ponteiro já solto */ }
 });
+// Botões do mouse: os dois podem estar apertados ao mesmo tempo, e só os eventos de mouse avisam do segundo
+tela.addEventListener('mousedown', e => { if (!jogando || painel) return; if (e.button === 2) mira(true); else if (e.button === 0 && (mirando || preso())) { olho.t0 = 0; age(mirando ? 'lanca' : 'ataca'); } });
+addEventListener('mouseup', e => { if (e.button === 2 && mirando) mira(false); });
 addEventListener('pointermove', e => {
   if (e.pointerId === stick.id) {
     const R = 50; let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, d = hypot(dx, dy) || 1; const S = $('#stick');
     if (d > R * 1.3) { const k = (d - R * 1.3) / d; stick.ox += dx * k; stick.oy += dy * k; S.style.left = stick.ox + 'px'; S.style.top = stick.oy + 'px'; dx = e.clientX - stick.ox; dy = e.clientY - stick.oy; d = hypot(dx, dy) || 1; } // o controle segue o polegar
     const m = min(1, d / R); stick.x = dx / d * m; stick.y = dy / d * m; S.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
-  } else if (preso()) { if (!painel) gira(e.movementX, e.movementY, .0026); }
+  } else if (preso()) { if (!painel && abs(e.movementX) < 250) gira(e.movementX, e.movementY, .0026); }
   else if (e.pointerId === olho.id) { gira(e.clientX - olho.x, e.clientY - olho.y, e.pointerType === 'mouse' ? .005 : .0068); olho.x = e.clientX; olho.y = e.clientY; }
 });
 const solta = e => {
-  if (e.type === 'pointerup' && e.pointerId === olho.id && e.pointerType === 'mouse' && !preso() && performance.now() - olho.t0 < 250 && hypot(e.clientX - olho.x0, e.clientY - olho.y0) < 6) age('ataca'); // clique sem arrastar ataca mesmo quando o navegador não prende o mouse
+  if (e.type === 'pointerup' && e.pointerId === olho.id && e.pointerType === 'mouse' && olho.t0 && performance.now() - olho.t0 < 250 && hypot(e.clientX - olho.x0, e.clientY - olho.y0) < 6) age('ataca'); // clique sem arrastar ataca mesmo quando o navegador não prende o mouse
   if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('#stick').style.display = 'none'; $('#base').style.visibility = ''; } if (e.pointerId === olho.id) olho.id = null; };
 addEventListener('pointerup', solta); addEventListener('pointercancel', solta);
-document.querySelectorAll('#acoes button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ligar(); const a = b.dataset.a; if (a === 'pulo') { apertaPulo(); try { b.setPointerCapture(e.pointerId); } catch { /* toque já solto */ } } else if (a !== 'drift') age(a); }));
-{ const b = $('#acoes [data-a=pulo]'); b.addEventListener('pointerup', soltaPulo); b.addEventListener('pointercancel', () => tPulo = 0); }
+document.querySelectorAll('#acoes button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); ligar(); const a = b.dataset.a; if (a !== 'drift') age(a === 'pulo' ? 'pula' : a); }));
 $('#contexto').addEventListener('click', e => { usa(); e.currentTarget.blur(); }); $('#menu').onclick = () => abre('menu'); $('#mapa').onclick = () => abre('mapa');
 // ---- app de pedidos: não pausa nem prende o controle ----
 let aberto = false;
@@ -78,7 +78,7 @@ function pede(i) { const z = J.pizz[i]; if (!z || eu.senha) return; J.pedirSenha
 const limpaEm = () => eu.tFicha + (eu.ficha - 1) * CFG.limpaFicha;
 function telaFone() {
   const m = p => Math.round(hypot(p.x - eu.x, p.z - eu.z)) + ' m', s = eu.senha, rua = J.pedidos.filter(o => o.dono && o.dono !== eu).sort((a, b) => hypot(a.x - eu.x, a.z - eu.z) - hypot(b.x - eu.x, b.z - eu.z));
-  let h = eu.ficha ? `<h3>Ficha suja</h3><p>Você bateu em gente à toa. O app volta a dar senha em ${Math.ceil(limpaEm())} s.</p>` : J.rolando() ? '<h3>Hora da Pizza</h3><p>As senhas voltam depois da festa. Passe em qualquer pizzaria e encha a pilha.</p>' : s ? `<h3>Sua senha é ${s.num}</h3><p>${s.z.nome}, a ${m(s.z.p.balcao)}. ${s.z.chamada?.a === eu ? 'É a sua vez: chegue no balcão e o pedido é seu.' : 'O app avisa quando chamar.'}</p><button class="sair" data-sai="1">Desistir da senha</button>`
+  let h = eu.ficha ? `<h3>Ficha suja</h3><p>Você bateu em gente à toa. O app volta a dar senha em ${Math.ceil(limpaEm())} s.</p>` : J.rolando() ? '<h3>Hora da Pizza</h3><p>As senhas voltam depois da festa. Passe na frente das pizzarias, cada uma dá 10 por vez.</p>' : s ? `<h3>Sua senha é ${s.num}</h3><p>${s.z.nome}, a ${m(s.z.p.balcao)}. ${s.z.chamada?.a === eu ? 'É a sua vez: chegue no balcão e o pedido é seu.' : 'O app avisa quando chamar.'}</p><button class="sair" data-sai="1">Desistir da senha</button>`
     : '<h3>Pegar senha</h3>' + J.pizz.map((z, i) => { const f = z.fila.length + (z.chamada ? 1 : 0); return `<button data-z="${i}" style="--c:${z.p.css}"><u></u><span><strong>${toque ? '' : i + 1 + '. '}${z.nome}</strong>${f ? f + ' na fila' : 'Sem fila'}</span><em>${m(z.p.balcao)}</em></button>`; }).join('');
   h += '<h3>Na rua agora</h3>' + (rua.length ? rua.map(o => `<button class="rua" data-o="${o.id}"><img alt="" src="${retrato(o.casa.foto).url}"><span><strong>${o.dono.nome}</strong>leva para ${o.casa.nome}</span><em>${ajuda.marcado === o ? 'Seguindo' : m(o)}</em></button>`).join('') : '<p>Ninguém com pedido neste momento.</p>');
   muda($('#fone'), h);
@@ -93,11 +93,20 @@ $('#fone').addEventListener('click', e => {
 });
 $('#cartao').addEventListener('pointerdown', e => { if (e.target.closest('.meta,.senha')) { e.preventDefault(); fone(); } });
 
+let puxando = false;
 function leControles(dt) {
   const k = c => tecla.has(c); let x = stick.x, y = -stick.y;
   if (!painel) { x += (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')); y += (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')); } else x = y = 0;
+  // W e S juntos: pedala e puxa o guidão, a frente sobe
+  let emp = !painel && (k('KeyW') || k('ArrowUp')) && (k('KeyS') || k('ArrowDown')); if (emp) y = 1;
   const m = hypot(x, y); if (m > 1) { x /= m; y /= m; }
-  const s = sin(C.yaw), c = cos(C.yaw), i = eu.input; i.mx = s * y - c * x; i.mz = c * y + s * x; i.drift = k('KeyV'); i.empina = !!tPulo && performance.now() - tPulo >= CURTO; ajuda.passo(dt, C.yaw, toque);
+  const s = sin(C.yaw), c = cos(C.yaw), i = eu.input; i.mx = s * y - c * x; i.mz = c * y + s * x; i.drift = !painel && (k('KeyQ') || k('KeyE'));
+  // no toque, puxar o controle para trás com a bike embalada empina em vez de dar meia-volta
+  if (toque && stick.id !== null && eu.modo === 'bike' && hypot(i.mx, i.mz) > .7) {
+    let d = abs((atan2(i.mx, i.mz) - eu.rumo) % (2 * PI)); if (d > PI) d = 2 * PI - d;
+    if (puxando ? d > 2 && eu.v > 3 : d > 2.6 && eu.v > 6) { puxando = emp = true; i.mx = sin(eu.rumo); i.mz = cos(eu.rumo); } else puxando = false;
+  } else puxando = false;
+  i.empina = emp; ajuda.passo(dt, C.yaw, toque && !mirando); if (mirando) olho.t = agora;
   // câmera acompanha a bike quando ninguém está mexendo nela
   if (eu.v > 2 && agora - olho.t > (preso() ? 1.6 : .9) && y > -.4) { const b = ajuda.alvo, foco = b && J.roubavel(eu, b) && !eu.pizzas ? atan2(b.x - eu.x, b.z - eu.z) : eu.rumo; let d = (foco - C.yaw) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; const f = min(1, eu.v / 10) * (eu.modo === 'bike' ? 2.4 : 1.3); C.yaw += d * (1 - Math.exp(-f * dt)); C.pitch += (.27 - C.pitch) * (1 - Math.exp(-1.2 * dt)); }
 }
@@ -122,27 +131,31 @@ function eventos() {
       case 'parado': if (m) avisa('Passe correndo para roubar'); break;
       case 'pulou': if (m) toca.pulo(); break;
       case 'pousou': if (m) { toca.pousa(); C.tremor = max(C.tremor, .15); } break;
-      case 'tombou': if (m) { tPulo = 0; C.tremor = 1; vibra(200); toca.pancada(); avisa('Exagerou na empinada!', 'ruim'); } if (d < 60) V.estouro(e.a.x, 1, e.a.z, ['#ffc93c', '#fff8ea'], 12, 5); break;
-      case 'esquivou': if (m) { toca.rouba(); avisa(ESQUIVA[e.tipo], 'ouro'); } else if (e.quem === eu && e.tipo !== 'linha') avisa(`${e.a.nome} pulou!`); break;
+      case 'tombou': if (m) { puxando = false; C.tremor = 1; vibra(200); toca.pancada(); avisa('Exagerou na empinada!', 'ruim'); } if (d < 60) V.estouro(e.a.x, 1, e.a.z, ['#ffc93c', '#fff8ea'], 12, 5); break;
+      case 'esquivou': if (m) { toca.rouba(); avisa(ESQUIVA[e.golpe], 'ouro'); } else if (e.quem === eu && e.golpe !== 'linha') avisa(`${e.a.nome} pulou!`); break;
+      case 'carregou': if (m) { toca.carga(e.n); vibra(15); } break;
+      case 'impulso': if (m) { toca.impulso(e.n); vibra(25 * e.n); C.tremor = max(C.tremor, .12 * e.n); } break;
       case 'denuncia': if (m) { toca.ruim(); avisa('Bateu à toa. Na próxima, sua ficha suja', 'ruim'); } break;
       case 'fichado': if (m) { toca.sirene(); vibra([80, 60, 80]); avisa(e.visto ? 'O guarda viu você bater à toa!' : 'Denunciaram você!', 'ruim'); avisa('Ficha suja: sem pedidos por um tempo'); } else if (d < 50) avisa(`${e.a.nome} sujou a ficha`); break;
       case 'multou': if (m) { toca.ruim(); C.tremor = .8; vibra(200); avisa(e.v ? `Multa de ${reais(e.v)}` : 'O guarda te parou', 'ruim'); avisa('Ficha limpa de novo'); salva(); } else if (e.vit === eu) { toca.dinheiro(); avisa(`+ ${reais(e.parte)} de indenização de ${e.a.nome}`, 'bom'); salva(); } else if (d < 45) avisa(`O guarda multou ${e.a.nome}`); break;
       case 'limpo': if (m) { toca.sino(); avisa('Ficha limpa. Já pode pegar pedido', 'bom'); } break;
       case 'semSenha': if (m) { toca.ruim(); avisa('Com a ficha suja o app não dá senha', 'ruim'); } break;
       case 'festaAviso': toca.sino(); avisa(J.festa.tipo === 'pizza' ? `Hora da Pizza ${NO[J.festa.local.nome]}!` : 'Pedido especial chegando!', 'ouro'); break;
-      case 'festaComeca': toca.festa(); vibra([60, 40, 60]); avisa('Hora da Pizza!', 'ouro'); avisa(eu.pedido ? 'Entregue o seu pedido e corra para a festa' : 'Encha a pilha numa pizzaria e leve para a festa'); break;
+      case 'festaComeca': toca.festa(); vibra([60, 40, 60]); avisa('Hora da Pizza!', 'ouro'); avisa(eu.pedido ? 'Entregue o seu pedido e corra para a festa' : 'Passe na frente das pizzarias: cada uma dá 10'); break;
       case 'festaFim': { const i = e.placar.findIndex(p => p.a === eu), p = e.placar[i]; toca.festa(); if (p.p) { avisa(`${i + 1}º lugar: + ${reais(p.p)}`, 'ouro'); V.estouro(eu.x, 1.6, eu.z, ['#ffc93c', '#2fd07a', '#ffffff'], 30, 7); salva(); } else avisa('Acabou a festa'); break; }
       case 'empilhou': if (m) toca.pizza(eu.pizzas); break;
+      case 'fornada': if (m) { for (let q = 0; q < 5; q++) setTimeout(() => toca.pizza(eu.pizzas - 8 + q * 2), q * 55); vibra(40); C.tremor = .2; avisa(`+${e.n} pizzas da ${e.z.nome}`, 'bom'); } if (d < 60) V.estouro(e.a.x, 1.6, e.a.z, ['#ffc93c', '#fff8ea'], 6, 3); break;
+      case 'boloMudou': toca.sino(); vibra([50, 40, 50]); avisa(`Muita gente ${e.de.para.replace(/^a /, 'na ').replace(/^o /, 'no ')}!`, 'ruim'); avisa(`Entrega mudou para ${e.para.para}`, 'ouro'); break;
       case 'serviu': if (m) { toca.pizza(eu.festa); V.estouro(eu.x, 1.4, eu.z, ['#ffc93c', '#e5352b'], 2, 3); } break;
       case 'puxouPilha': if (m) { toca.rouba(); vibra(40); C.tremor = .3; avisa(`Puxou ${e.n} ${e.n > 1 ? 'pizzas' : 'pizza'} de ${e.de.nome}!`, 'ouro'); } else if (e.de === eu) { toca.ruim(); vibra(120); avisa(`${e.a.nome} levou ${e.n} ${e.n > 1 ? 'pizzas' : 'pizza'} suas!`, 'ruim'); } break;
       case 'espalhou': if (d < 70) V.estouro(e.a.x, 1.6, e.a.z, ['#ffc93c', '#fff8ea', '#e5352b'], min(24, 6 + e.n), 7); if (!m && d < 40 && e.n > 3) avisa(`${e.n} pizzas no chão!`, 'ouro'); break;
-      case 'boloComeca': toca.festa(); vibra([60, 40, 60]); avisa('O bolo da mansão está na rua!', 'ouro'); avisa('3 minutos. Só recebe quem entregar'); break;
-      case 'boloPegou': if (m) { toca.pega(); vibra(60); C.tremor = .3; avisa('O bolo é seu! Leve para a mansão', 'ouro'); } else { if (e.antes === eu) { toca.ruim(); vibra(120); } avisa(e.antes === eu ? `${e.a.nome} tomou o bolo de você!` : `${e.a.nome} está com o bolo`, e.antes === eu ? 'ruim' : ''); } break;
+      case 'boloComeca': toca.festa(); vibra([60, 40, 60]); avisa('O bolo especial está na rua!', 'ouro'); avisa('3 minutos. Só recebe quem entregar'); break;
+      case 'boloPegou': if (m) { toca.pega(); vibra(60); C.tremor = .3; avisa(`O bolo é seu! Leve para ${J.festa.local.para}`, 'ouro'); } else { if (e.antes === eu) { toca.ruim(); vibra(120); } avisa(e.antes === eu ? `${e.a.nome} tomou o bolo de você!` : `${e.a.nome} está com o bolo`, e.antes === eu ? 'ruim' : ''); } break;
       case 'boloCaiu': if (m || d < 60) avisa('O bolo caiu!', m ? 'ruim' : 'ouro'); break;
       case 'boloFim': if (m) { toca.dinheiro(); toca.festa(); vibra([40, 40, 80]); V.estouro(eu.x, 1.6, eu.z, ['#ffc93c', '#ff8fb8', '#ffffff'], 40, 8); avisa(`+ ${reais(e.p)} pelo bolo!`, 'ouro'); salva(); } else { toca.ruim(); avisa(e.a ? `${e.a.nome} entregou o bolo e levou ${reais(e.p)}` : 'O tempo acabou e ninguém entregou o bolo'); } break;
       case 'turbo': if (m) { toca.turbo(); vibra(30); C.tremor = .3; } break;
       case 'chute': if (d < 30) toca.chute(); break;
-      case 'acertou': { const q = hypot(e.alvo.x - eu.x, e.alvo.z - eu.z); if (q < 60) { toca.pancada(); V.estouro(e.alvo.x, 1, e.alvo.z, ['#e5352b', '#ffc93c', '#fff8ea'], 16, 6); } if (e.alvo === eu) { C.tremor = 1; vibra(200); avisa(`${e.quem.nome} ${LINHAS[e.tipo]}!`, 'ruim'); } else if (e.quem === eu) { C.tremor = .4; vibra(50); avisa(e.tipo === 'linha' ? `${e.alvo.nome} caiu na sua linha!` : `Derrubou ${e.alvo.nome}!`, 'bom'); } break; }
+      case 'acertou': { const q = hypot(e.alvo.x - eu.x, e.alvo.z - eu.z); if (q < 60) { toca.pancada(); V.estouro(e.alvo.x, 1, e.alvo.z, ['#e5352b', '#ffc93c', '#fff8ea'], 16, 6); } if (e.alvo === eu) { C.tremor = 1; vibra(200); avisa(`${e.quem.nome} ${LINHAS[e.golpe]}!`, 'ruim'); } else if (e.quem === eu) { C.tremor = .4; vibra(50); avisa(e.golpe === 'linha' ? `${e.alvo.nome} caiu na sua linha!` : `Derrubou ${e.alvo.nome}!`, 'bom'); } break; }
       case 'bravo': if (e.quem === eu || e.alvo === eu || e.o.dono === eu) { toca.ruim(); avisa(`${e.o.casa.nome} viu a briga e fechou a porta`, 'ruim'); } break;
       case 'cancelou': if (e.quem === eu || e.alvo === eu || m) { toca.ruim(); avisa(`${e.o.casa.nome} cancelou o pedido por causa da bagunça`, 'ruim'); } break;
       case 'destruiu': if (m) { toca.ruim(); avisa('O pedido virou papa', 'ruim'); } break;
@@ -196,13 +209,13 @@ const relogio = t => `${Math.floor(max(0, t) / 60)}:${String(Math.floor(max(0, t
 function evento() {
   const F = J.festa, pizza = F.tipo === 'pizza'; if (F.fase === 'espera') return '';
   const caixa = (t, r, txt, c = '') => `<div class="evento ${pizza ? '' : 'bolo'} ${c}"><strong>${t}</strong><em>${r}</em><small>${txt}</small></div>`;
-  if (F.fase === 'aviso') return caixa(pizza ? 'Hora da Pizza' : 'Pedido especial', relogio(F.t), pizza ? `Festa ${NO[F.local.nome]}. Leve o máximo de pizzas que puder.` : 'Um bolo só, para a mansão. Vai aparecer na rua.');
+  if (F.fase === 'aviso') return caixa(pizza ? 'Hora da Pizza' : 'Pedido especial', relogio(F.t), pizza ? `Festa ${NO[F.local.nome]}. Leve o máximo de pizzas que puder.` : 'Um bolo só para o bairro todo. Vai aparecer na rua.');
   if (F.fase === 'podio') return caixa(pizza ? 'Pódio da festa' : 'Pedido especial', '', pizza ? F.placar.filter(p => p.n).slice(0, 3).map((p, i) => `<span class="${p.a === eu ? 'eu' : ''}">${i + 1}º ${p.a.nome}, ${p.n} pizzas <b>${reais(p.p)}</b></span>`).join('') : F.venceu ? `${F.venceu.nome} entregou e levou ${reais(F.placar[0].p)}.` : 'Ninguém entregou. O bolo estragou.');
-  if (!pizza) { const d = J.bolo?.dono; return caixa('Bolo da mansão', relogio(F.t), d === eu ? (J.bolo.prog > 0 ? `Entregando… ${Math.ceil(CFG.boloEntrega - J.bolo.prog)}` : `Vale ${reais(J.premioBolo(eu))} e sobe enquanto você segura.`) : d ? `${d.nome} está com ele. Encoste correndo ou derrube.` : 'Está no chão. Quem pegar, pegou.', d === eu ? 'meu' : ''); }
+  if (!pizza) { const d = J.bolo?.dono; return caixa(d === eu ? `Leve para ${F.local.para}` : 'Bolo especial', relogio(F.t), d === eu ? (J.bolo.prog > 0 ? `Entregando… ${Math.ceil(CFG.boloEntrega - J.bolo.prog)}` : `Vale ${reais(J.premioBolo(eu))} e sobe enquanto você segura.`) : d ? `${d.nome} está com ele. Encoste correndo ou derrube.` : 'Está no chão. Quem pegar, pegou.', d === eu ? 'meu' : ''); }
   const l = J.placar(), i = l.indexOf(eu), k = l[0] === eu ? l[1] : l[0];
   return caixa('Hora da Pizza', relogio(F.t), `<span class="eu">${i + 1}º Você, ${eu.festa}${eu.pizzas ? ` + ${eu.pizzas} na pilha` : ''}</span><span>${l[0] === eu ? '2º' : '1º'} ${k.nome}, ${k.festa}</span>`);
 }
-let grana = -1, chamariz = null;
+let avisouEmp = false, grana = -1, chamariz = null;
 function hud() {
   if (eu.dinheiro !== grana) { const G = $('#grana'); G.textContent = reais(eu.dinheiro); if (grana >= 0 && eu.dinheiro > grana) { G.classList.remove('pulo'); void G.offsetWidth; G.classList.add('pulo'); } grana = eu.dinheiro; }
   const o = eu.pedido, s = eu.senha, ev = evento(); let h = ev;
@@ -212,10 +225,11 @@ function hud() {
   if (ev || eu.ficha) { /* o cartão do evento já diz o que fazer */ } else if (!o && !s) h = `<button class="meta"><b>Pegar senha no app</b>${eu.stats.roubos ? 'Ou tome o pedido de alguém.' : 'Ou encoste correndo em quem tem pedido: você puxa sozinho.'}</button>`; else if (!o && !(s.z.chamada?.a === eu) && eu.stats.senhas < 3) h += '<div class="meta">Enquanto espera, veja o mural e decore as casas dos clientes.</div>';
   muda($('#cartao'), h);
   const c = J.contexto(eu), B = $('#contexto'); B.hidden = !c || !!painel; if (c) { B.className = c.tipo === 'nada' ? 'nada' : ''; muda(B, (c.tipo === 'nada' ? '' : '<kbd>E</kbd> ') + c.txt); }
+  $('#relogio').textContent = `${String(Math.floor(J.hora)).padStart(2, '0')}:${String(Math.floor(J.hora % 1 * 6) * 10).padStart(2, '0')}`; $('#mira').hidden = !mirando || !!painel; $('#mira').className = eu.paus ? '' : 'vazio';
   const bt = a => document.querySelector(`#acoes [data-a=${a}]`), pau = ajuda.golpe === 'pau';
   bt('ataca').style.setProperty('--cd', max(0, pau ? eu.cdPau / .8 : eu.cdChute / CFG.esperaChute)); bt('ataca').className = pau ? 'pau' : ''; $('#tAtaca').textContent = pau ? 'Jogar pau' : 'Chutar'; $('#nPau').textContent = eu.paus; $('#nPau').hidden = !eu.paus;
   bt('turbo').style.setProperty('--cd', eu.tTurbo > 0 ? 0 : 1 - eu.turbo); bt('turbo').className = eu.modo !== 'bike' || eu.lento > 0 ? 'fora' : eu.turbo >= 1 ? 'cheio' : '';
-  bt('pulo').style.setProperty('--cd', eu.emp > .1 ? min(1, eu.emp / CFG.empinaCai) : 0); bt('pulo').className = eu.emp > CFG.empinaSegura - .4 ? 'perigo' : eu.emp > .1 ? 'empina' : ''; $('#tPulo').textContent = eu.emp > CFG.empinaSegura - .4 ? 'Solta!' : 'Pulo'; bt('drift').className = eu.drift ? 'cheio' : '';
+  bt('pulo').style.setProperty('--cd', eu.emp > .1 ? min(1, eu.emp / CFG.empinaCai) : 0); bt('pulo').className = eu.emp > CFG.empinaSegura - .4 ? 'perigo' : eu.emp > .1 ? 'empina' : ''; if (eu.emp > CFG.empinaSegura - .4 && !avisouEmp) { avisouEmp = true; vibra(60); avisa('Solta!', 'ruim'); } if (!eu.emp) avisouEmp = false; $('#tPulo').textContent = eu.emp > CFG.empinaSegura - .4 ? 'Solta!' : 'Pulo'; bt('drift').className = ['', 'cheio', 'n2', 'n3'][eu.drift ? max(1, J.nivelDrift(eu)) : 0];
   bt('linha').className = !eu.linhas ? 'fora' : J.novoBeco(eu) ? 'pronto' : ''; $('#tBike').textContent = eu.modo === 'bike' ? 'A pé' : 'Bike';
   $('#folego').firstChild.style.transform = `scaleX(${eu.folego})`; $('#folego').className = eu.cansado ? 'cansado' : '';
 }
@@ -226,12 +240,12 @@ function apontar() {
   if (eu.senha?.z.chamada?.a === eu) { const z = eu.senha.z; if (!o) chamariz = z.p.balcao; l.push([z.p.balcao, z.nome, z.p.css]); }
   const F = J.festa, perto = (l, f) => l.filter(f).sort((a, b) => hypot(a.x - eu.x, a.z - eu.z) - hypot(b.x - eu.x, b.z - eu.z))[0];
   if (J.rolando() && !o) {
-    const z = perto(J.pizz.filter(z => z.estoque >= 2).map(z => ({ x: z.p.balcao.x, z: z.p.balcao.z, n: z.nome, cor: z.p.css })), () => true), rico = perto(J.atores, a => a !== eu && a.pizzas > 5 && !J.naFesta(a)), cheia = eu.pizzas >= CFG.maxPilha || (eu.pizzas > 0 && F.t < 25);
+    const z = perto(J.pizz.filter(z => J.temPizza(eu, z)).map(z => ({ x: z.p.coleta.x, z: z.p.coleta.z, n: z.nome, cor: z.p.css })), () => true), rico = perto(J.atores, a => a !== eu && a.pizzas > 5 && !J.naFesta(a)), cheia = eu.pizzas >= CFG.maxPilha || (eu.pizzas > 0 && F.t < 25);
     if (eu.pizzas) l.push([F.local, 'Festa', '#1f9a55']); if (z && !cheia) l.push([z, z.n, z.cor]); if (rico) l.push([rico, `${rico.nome}, ${rico.pizzas} pizzas`, '#e5352b']);
-    chamariz = eu.pizzas > 7 || cheia || !z ? { x: F.local.x, z: F.local.z, cor: 0x2fd07a } : z;
+    chamariz = eu.pizzas > 29 || cheia || (eu.pizzas > 9 && z && hypot(z.x - eu.x, z.z - eu.z) > hypot(F.local.x - eu.x, F.local.z - eu.z)) || !z ? { x: F.local.x, z: F.local.z, cor: 0x2fd07a } : z;
     if (chamariz === z) chamariz = { x: z.x, z: z.z };
   }
-  if (J.bolo && !o) { const p = eu.bolo ? mundo.mansao : J.bolo; l.push([p, eu.bolo ? 'Mansão' : J.bolo.dono ? J.bolo.dono.nome + ' com o bolo' : 'Bolo no chão', '#c2407a']); chamariz = { x: p.x, z: p.z, cor: 0xff8fb8 }; }
+  if (J.bolo && !o) { const p = eu.bolo ? F.local : J.bolo; l.push([p, eu.bolo ? F.local.nome : J.bolo.dono ? J.bolo.dono.nome + ' com o bolo' : 'Bolo no chão', '#c2407a']); chamariz = { x: p.x, z: p.z, cor: 0xff8fb8 }; }
   const g = J.guardas.find(g => g.bot.alvo === eu); if (g) l.push([g, 'Guarda', '#1c3f8f']);
   const q = ajuda.marcado; if (q && !o) l.push([q, q.dono ? q.dono.nome : 'Pedido no chão', '#e5352b']);
   const meu = J.pedidos.find(q => !q.dono && q.ultimo === eu && !q.noBalcao); if (meu) l.push([meu, 'Seu pedido', '#e5352b']);
@@ -241,7 +255,7 @@ function apontar() {
 
 // ---------------- painéis ----------------
 function abre(t, z) {
-  painel = t; pausado = t === 'menu'; tecla.clear(); if (preso()) document.exitPointerLock(); const P = $('#corpo'); toca.clique();
+  mira(false); painel = t; pausado = t === 'menu'; tecla.clear(); if (preso()) document.exitPointerLock(); const P = $('#corpo'); toca.clique();
   if (t === 'mural') { P.innerHTML = `<h2>Mural da ${z.nome}</h2><p>Estes oito pedem toda hora. O endereço não aparece em lugar nenhum: decore a casa e procure no bairro. Quem conhece a casa sabe onde o entregador vai passar.</p><div class="mural">${mundo.casas.filter(c => c.premium).map(c => `<figure><img class="casa" alt="Casa de ${c.nome}" src="${V.fotoCasa(c)}"><figcaption><img class="rosto" alt="" src="${retrato(c.foto).url}">${c.nome}</figcaption></figure>`).join('')}</div>`; }
   if (t === 'oficina') { P.innerHTML = `<h2>Oficina</h2><p>Você tem ${reais(eu.dinheiro)}.</p><div class="lista">${VEICULOS.map((v, i) => `<div style="--c:#${v.cor.toString(16).padStart(6, '0')}"><u></u><span><strong>${v.nome}</strong>Velocidade ${Math.round(v.vel * 3.6)} km/h</span><button data-v="${i}" ${i <= eu.veic || eu.dinheiro < v.preco ? 'disabled' : ''}>${i === eu.veic ? 'É a sua' : i < eu.veic ? 'Já passou' : reais(v.preco)}</button></div>`).join('')}</div>`; P.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { if (J.comprar(eu, 'veiculo', +b.dataset.v)) { avisa(`${VEICULOS[eu.veic].nome} nova!`, 'ouro'); fecha(); } }); }
   if (t === 'casa' || t === 'venda') { const casa = t === 'casa', preco = casa ? PRECO_CASA : PRECO_PIZZARIA; P.innerHTML = `<h2>${casa ? 'Casa à venda' : z.nome}</h2><p>${casa ? 'Sua primeira casa no bairro. Com ela você guarda mais material e passa a carregar duas linhas de armadilha.' : `Vire dono da ${z.nome}. Você recebe ${CFG.parteDono * 100}% de toda gorjeta de pedido que sair daqui, não importa quem entregue.`}</p><p>Você tem ${reais(eu.dinheiro)}.</p><button class="bot" id="compra" ${eu.dinheiro < preco ? 'disabled' : ''}>${eu.dinheiro < preco ? `Faltam ${reais(preco - eu.dinheiro)}` : `Comprar por ${reais(preco)}`}</button>`; $('#compra').onclick = () => { if (J.comprar(eu, casa ? 'casa' : 'pizzaria', z?.id)) { avisa(casa ? 'A casa é sua!' : `A ${z.nome} é sua!`, 'ouro'); fecha(); } }; }
@@ -253,12 +267,12 @@ function fecha() { painel = null; pausado = false; $('#painel').hidden = true; d
 $('#fechar').onclick = fecha; $('#painel').addEventListener('pointerdown', e => { if (e.target.id === 'painel') fecha(); });
 function relatorio() {
   const s = eu.stats, T = J.totais, t = s.tTotal || 1, n = s.proprias + s.roubadas, p = v => Math.round(100 * v / t) + '%';
-  return { 'Você': [['Tempo de jogo', `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`], ['Entregas da sua senha', s.proprias], ['Entregas de pedido tomado', s.roubadas], ['Gorjeta média', n ? reais(s.ganho / n) : '–'], ['Golpes certos', s.tentou ? `${s.derrubou} de ${s.tentou}` : '–'], ['Pedidos puxados', s.roubos], ['Vezes que caiu', s.tombos], ['Turbos, pulos e esquivas', `${s.turbos} / ${s.pulos} / ${s.esquivas}`], ['Horas da Pizza vencidas', s.festas], ['Bolos entregues', s.bolos], ['Fichas sujas e multas', `${s.fichas} / ${s.multas}`], ['Tempo com pedido na mão', p(s.tCarga)], ['Tempo esperando senha', p(s.tEspera)], ['Tempo livre ou caçando', p(t - s.tCarga - s.tEspera)]],
+  return { 'Você': [['Tempo de jogo', `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`], ['Entregas da sua senha', s.proprias], ['Entregas de pedido tomado', s.roubadas], ['Gorjeta média', n ? reais(s.ganho / n) : '–'], ['Golpes certos', s.tentou ? `${s.derrubou} de ${s.tentou}` : '–'], ['Pedidos puxados', s.roubos], ['Vezes que caiu', s.tombos], ['Turbos, impulsos, pulos e esquivas', `${s.turbos} / ${s.drifts} / ${s.pulos} / ${s.esquivas}`], ['Horas da Pizza vencidas', s.festas], ['Bolos entregues', s.bolos], ['Fichas sujas e multas', `${s.fichas} / ${s.multas}`], ['Tempo com pedido na mão', p(s.tCarga)], ['Tempo esperando senha', p(s.tEspera)], ['Tempo livre ou caçando', p(t - s.tCarga - s.tEspera)]],
     'Bairro': [['Pedidos emitidos', T.pedidos], ['Entregues', T.entregas], ['Entregues por quem não retirou', T.roubadas], ['Cancelados por bagunça', T.cancelados], ['Destruídos', T.destruidos], ['Horas da Pizza', T.festas], ['Pizzas servidas', T.pizzas], ['Bolos entregues', `${T.bolosEntregues} de ${T.bolos}`], ['Fichas sujas e multas', `${T.fichas} / ${T.multas}`], ['Puxões / chutes / paus / linhas', `${T.roubos} / ${T.chutes} / ${T.paus} / ${T.linhas}`]] };
 }
 function menu(P) {
-  const r = relatorio(), aj = [['maxPedidos', 'Pedidos ao mesmo tempo', 1, 12, 1, v => v], ['agressao', 'Agressividade dos bots', 0, 2.5, .1, v => Math.round(v * 100) + '%'], ['turboRecarga', 'Recarga do turbo', 2, 16, 1, v => v + ' s'], ['pesoCarga', 'Velocidade de quem carrega', .6, 1.1, .02, v => Math.round(v * 100) + '%'], ['festaIntervalo', 'Tempo entre eventos', 20, 300, 10, v => v + ' s']];
-  P.innerHTML = `<h2>Pausa</h2><p>Protótipo para validar o loop. Os números abaixo contam só esta sessão.</p><div class="linhaBot eventos"><button class="bot" data-ev="pizza">Começar a Hora da Pizza</button><button class="bot" data-ev="bolo">Começar o pedido especial</button></div><div class="duas">${Object.entries(r).map(([t, l]) => `<div><h3>${t}</h3><dl>${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`).join('')}</div><div class="duas"><div><h3>Ajustes de teste</h3>${aj.map(([k, t, a, b, s, f]) => `<label>${t}<output>${f(CFG[k])}</output><input type="range" id="aj-${k}" min="${a}" max="${b}" step="${s}" value="${CFG[k]}"></label>`).join('')}</div><div><h3>Como funciona</h3><dl class="pcs"><dt>Roubar</dt><dd>encoste correndo, é automático</dd><dt>Atacar</dt><dd>perto chuta, longe joga o pau</dd><dt>Turbo</dt><dd>segure para a frente e mantenha o embalo</dd><dt>Pulo</dt><dd>toque pula chute, puxão e linha</dd><dt>Empinar</dt><dd>segure o Pulo: enche o turbo, mas pode cair</dd><dt>Drift</dt><dd>${toque ? 'vire forte em velocidade' : 'segure V na curva'}</dd><dt>Guarda</dt><dd>só pega quem bate à toa (mira cinza)</dd><dt>Linha</dt><dd>solta atrás de você no beco</dd><dt>A pé</dt><dd>chuta mais longe e vê linhas</dd><dt>Círculo amarelo</dt><dd>o morador vê brigas</dd><dt>Círculo verde</dt><dd>entrega garantida</dd></dl></div></div><div class="linhaBot"><button class="bot" id="copiar">Copiar relatório</button><button class="bot leve" id="som">${som.mudo ? 'Ligar som' : 'Desligar som'}</button><button class="bot leve" id="zerar">Zerar progresso</button></div>`;
+  const r = relatorio(), aj = [['maxPedidos', 'Pedidos ao mesmo tempo', 1, 12, 1, v => v], ['agressao', 'Agressividade dos bots', 0, 2.5, .1, v => Math.round(v * 100) + '%'], ['turboRecarga', 'Recarga do turbo', 2, 16, 1, v => v + ' s'], ['pesoCarga', 'Velocidade de quem carrega', .6, 1.1, .02, v => Math.round(v * 100) + '%'], ['festaIntervalo', 'Tempo entre eventos', 20, 300, 10, v => v + ' s'], ['segPorHora', 'Duração de uma hora', 2, 60, 1, v => v + ' s']];
+  P.innerHTML = `<h2>Pausa</h2><p>Protótipo para validar o loop. Os números abaixo contam só esta sessão.</p><div class="linhaBot eventos"><button class="bot" data-ev="pizza">Começar a Hora da Pizza</button><button class="bot" data-ev="bolo">Começar o pedido especial</button></div><div class="duas">${Object.entries(r).map(([t, l]) => `<div><h3>${t}</h3><dl>${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`).join('')}</div><div class="duas"><div><h3>Ajustes de teste</h3>${aj.map(([k, t, a, b, s, f]) => `<label>${t}<output>${f(CFG[k])}</output><input type="range" id="aj-${k}" min="${a}" max="${b}" step="${s}" value="${CFG[k]}"></label>`).join('')}</div><div><h3>Como funciona</h3><dl class="pcs"><dt>Roubar</dt><dd>encoste correndo, é automático</dd><dt>Atacar</dt><dd>${toque ? 'perto chuta, longe joga o pau' : 'esquerdo chuta, direito mira o pau'}</dd><dt>Turbo</dt><dd>segure para a frente e mantenha o embalo</dd><dt>Pulo</dt><dd>escapa de chute, puxão e linha</dd><dt>Empinar</dt><dd>${toque ? 'puxe o controle para trás' : 'segure W e S'}: enche o turbo</dd><dt>Drift</dt><dd>${toque ? 'vire forte em velocidade' : 'segure Q ou E na curva'} e ganhe impulso</dd><dt>Guarda</dt><dd>só pega quem bate à toa (mira cinza)</dd><dt>Linha</dt><dd>solta atrás de você no beco</dd><dt>A pé</dt><dd>chuta mais longe e vê linhas</dd><dt>Círculo amarelo</dt><dd>o morador vê brigas</dd><dt>Círculo verde</dt><dd>entrega garantida</dd></dl></div></div><div class="linhaBot"><button class="bot" id="copiar">Copiar relatório</button><button class="bot leve" id="som">${som.mudo ? 'Ligar som' : 'Desligar som'}</button><button class="bot leve" id="zerar">Zerar progresso</button></div>`;
   P.querySelectorAll('[data-ev]').forEach(b => { b.disabled = J.festa.fase !== 'espera'; b.onclick = () => { J.chamaFesta(b.dataset.ev); fecha(); }; });
   aj.forEach(([k, , , , , f]) => { const i = $('#aj-' + k); i.oninput = () => { CFG[k] = +i.value; if (k === 'festaIntervalo' && J.festa.fase === 'espera') J.festa.t = min(J.festa.t, CFG[k]); i.previousElementSibling.textContent = f(CFG[k]); }; });
   $('#copiar').onclick = async e => { const b = e.currentTarget, t = Object.entries(relatorio()).map(([t, l]) => t + '\n' + l.map(x => '  ' + x.join(': ')).join('\n')).join('\n') + `\nAjustes: pedidos ${CFG.maxPedidos}, agressividade ${CFG.agressao}, carga ${CFG.pesoCarga}, turbo ${CFG.turboRecarga}s`; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { b.textContent = 'Não deu para copiar aqui'; } };
@@ -271,13 +285,14 @@ const FIXO = 1 / 60; let ant = performance.now(), sobra = 0, tMapa = 0, tHud = 0
 function laco(t) {
   requestAnimationFrame(laco); const dt = min(.1, (t - ant) / 1000); ant = t; agora += dt;
   if (!pausado) { if (jogando) leControles(dt); sobra += dt; let n = 0; while (sobra >= FIXO && n++ < 6) { J.passo(FIXO); sobra -= FIXO; } if (n > 6) sobra = 0; if (jogando) eventos(); else J.eventos.length = 0; }
+  if (jogando && !pausado && J.rolando()) circo(J.festa.t < 25);
   V.quadro(pausado ? 0 : dt, jogando ? chamariz : null, jogando ? ajuda : null);
   if (!jogando) return;
   if ((tHud -= dt) < 0) { tHud = .1; hud(); if (aberto) telaFone(); } apontar();
   if ((tMapa -= dt) < 0) { tMapa = .05; const m = $('#mapao'); if (painel === 'mapa' && m) desenhaMapa(m, PI, METADE + 4, 0, 0, true); else if (!painel) desenhaMapa($('#mini'), C.yaw, 48, eu.x, eu.z); }
   if ((tSalva += dt) > 5) { tSalva = 0; salva(); }
 }
-$('#jogar').onclick = () => { ligar(); toca.sino(); jogando = true; C.titulo = false; C.yaw = eu.rumo = atan2(mundo.pizzarias[0].balcao.x - eu.x, mundo.pizzarias[0].balcao.z - eu.z); C.x = eu.x; C.z = eu.z; document.body.classList.remove('no-titulo'); $('#jogar').blur(); };
+$('#jogar').onclick = () => { ligar(); toca.sino(); jogando = true; J.hora = 8; C.titulo = false; C.yaw = eu.rumo = atan2(mundo.pizzarias[0].balcao.x - eu.x, mundo.pizzarias[0].balcao.z - eu.z); C.x = eu.x; C.z = eu.z; document.body.classList.remove('no-titulo'); $('#jogar').blur(); };
 requestAnimationFrame(laco);
 $('#jogar').disabled = false; $('#jogar').textContent = eu.dinheiro || eu.veic ? 'Continuar' : 'Jogar';
 window.jogo = { J, V, CFG, ajuda }; // para testes no console

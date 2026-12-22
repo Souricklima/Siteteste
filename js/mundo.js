@@ -132,6 +132,7 @@ export function criarMundo() {
     const pz = { id: i, ...p, L, larg, chao: [L.P(0, 0), L.P(12, larg)], balcao: { x: b[0], z: b[1] } };
     const [a0, a1] = pz.chao;
     pz.area = { x0: Math.min(a0[0], a1[0]), z0: Math.min(a0[1], a1[1]), x1: Math.max(a0[0], a1[0]), z1: Math.max(a0[1], a1[1]) };
+    { const q = L.P(LOTE + 2.6, larg / 2); pz.coleta = { x: q[0], z: q[1] }; } // na Hora da Pizza, retira passando na rua
     pz.noRua = noFrente(L, 8.8); pz.no = no(b[0], b[1], 'balcao'); liga(pz.no, pz.noRua);
     pontos.push({ tipo: 'balcao', x: b[0], z: b[1], r: 3, pz }, { tipo: 'mural', x: m[0], z: m[1], r: 2.4, pz }, { tipo: 'venda', x: v[0], z: v[1], r: 2.2, pz });
     pizzarias.push(pz); lotes.set(p.q.slice(0, 4).join(), pz);
@@ -159,6 +160,7 @@ export function criarMundo() {
   { // mansão: muro alto em volta e dois portões
     const { x, z } = mansao, w = 19, p = 3.6, m = (a, b) => { const c = addCaixa(a, b, 2.8); c.mansao = true; muros.push(c); };
     for (const s of [-1, 1]) { m([x + s * w - 0.3, z - w], [x + s * w + 0.3, z + w]); m([x - w, z + s * w - 0.3], [x - p, z + s * w + 0.3]); m([x + p, z + s * w - 0.3], [x + w, z + s * w + 0.3]); }
+    mansao.para = 'a mansão'; praca.para = 'a praça'; campo.para = 'o campinho';
     mansao.corpo = addCaixa([x + 8, z - 12], [x + 17, z + 12], 9); circulos.push({ x: x - 11, z, r: 3, h: 1 });
   }
   circulos.push({ x: praca.x + 9, z: praca.z + 9, r: 3.4, h: 1 });

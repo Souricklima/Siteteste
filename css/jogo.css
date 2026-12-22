@@ -12,6 +12,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 
 #mapa{position:absolute;left:calc(12px + var(--sl));top:calc(12px + var(--st));width:164px;height:164px;padding:0;border-radius:20px;overflow:hidden;border:4px solid var(--papel);background:#5b5566;box-shadow:0 3px 0 rgba(42,32,48,.35)}
 #mini{width:100%;height:100%;display:block}
+#relogio{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);padding:1px 9px;border-radius:9px;background:var(--ink);color:#fff;font:400 15px/1.3 "Lilita One",sans-serif;font-variant-numeric:tabular-nums}
+#mira{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--ink),inset 0 0 0 2px var(--ink)}
+#mira::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--molho)}#mira.vazio{opacity:.4}
 #topo{position:absolute;right:calc(12px + var(--sr));top:calc(12px + var(--st));display:flex;gap:8px;align-items:stretch}
 #topo button{min-width:52px;min-height:44px;padding:0 12px;border-radius:14px;background:var(--papel);font-weight:800;box-shadow:0 3px 0 rgba(42,32,48,.35)}
 #topo #app{background:var(--molho);color:#fff;box-shadow:0 3px 0 #9c1c15;font:400 18px/1 "Lilita One",sans-serif;min-width:64px}
@@ -81,6 +84,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #acoes [data-a=ataca]::before{background:rgba(42,32,48,.45)}
 #acoes [data-a=turbo].cheio{background:#1c62c9;color:#fff;box-shadow:0 3px 0 #123f85}
 #acoes .empina::before{background:#7fd6a2}#acoes .perigo{color:#fff}#acoes .perigo::before{background:var(--molho)}
+#acoes .n2{background:#ff9a2e}#acoes .n3{background:#a83fd8;color:#fff}
 #acoes [data-a=drift].cheio{background:#1c62c9;color:#fff}
 #topo kbd{margin-left:4px;padding:1px 7px;border-radius:7px;background:#fff;color:var(--molho);font:800 15px/1.2 Nunito,sans-serif}
 .eventos{margin-bottom:18px}.bot:disabled{background:#ddd2bf;color:#5d5262;cursor:default}

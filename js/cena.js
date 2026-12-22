@@ -16,6 +16,7 @@ const PRISMA = (() => { // telhado de duas águas
 class Lote3D {
   constructor() { this.p = []; this.n = []; this.c = []; }
   põe(geo, x, y, z, sx, sy, sz, cor, ry = 0, rx = 0, rz = 0) {
+    if (cor === 0x3d5168 && !this.vidro) { const j = JANELAS[JANELAS.n++ % 3 ? 0 : 1]; return j.põe(geo, x, y, z, sx, sy, sz, 0xffffff, ry, rx, rz); } // janelas vão para malhas próprias, que acendem à noite
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
     const g = geo.clone().applyMatrix4(m), P = g.attributes.position.array, Nn = g.attributes.normal.array, k = new THREE.Color(cor);
     for (let i = 0; i < P.length; i++) { this.p.push(P[i]); this.n.push(Nn[i]); }
@@ -29,6 +30,7 @@ class Lote3D {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
   }
 }
+const JANELAS = [new Lote3D(), new Lote3D()]; JANELAS.n = 0; JANELAS.forEach(j => j.vidro = true);
 const texto = (txt, { cor = '#fff', fundo = null, w = 512, h = 128, fonte = '64px "Lilita One", sans-serif' } = {}) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   if (fundo) { g.fillStyle = fundo; g.fillRect(0, 0, w, h); }
@@ -43,7 +45,7 @@ export function criarCena(canvas, J) {
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.1, 420);
   S.fog = new THREE.Fog(0xffd9a8, 90, 300);
-  S.add(new THREE.HemisphereLight(0xcfe8ff, 0xc78a5a, 1.7));
+  const hemi = new THREE.HemisphereLight(0xcfe8ff, 0xc78a5a, 1.7); S.add(hemi);
   const sol = new THREE.DirectionalLight(0xffe2b0, 2.6); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 160 }); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.04;
   S.add(sol, sol.target); const DIR = new THREE.Vector3(38, 52, 24);
@@ -155,6 +157,26 @@ export function criarCena(canvas, J) {
     const [x, z] = L0.P(7.25, 7); plano(texto('Oficina', { fundo: '#ffc93c', cor: '#26304a' }), 6, 1.4, x, 4.25, z, L0.rumo, true); }
   { const c = M.venda, [x, z] = c.L.P(c.prof + 4.72, 2.4); const m = plano(texto('À venda', { fundo: '#ffc93c', cor: '#2a2030', w: 300, h: 160 }), 2.6, 1.3, x, 2.35, z, c.L.rumo, true); S.userData.placaCasa = m; }
 
+  // ---- postes ----
+  const POSTES = [], luz = new Lote3D(); luz.vidro = true;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) for (const [s, t] of [[1, 1], [-1, -1]]) { const x = ruaPos(i) + s * 7, z = ruaPos(j) + t * 7; if (max(Math.abs(x), Math.abs(z)) > METADE - 2) continue; const L = doLote(x, z); L.cil(x, 0, z, .11, 5.2, 0x3b3646); L.caixa(x - s * .7, 5.1, z - t * .7, 1.5, .1, .1, 0x3b3646, -Math.atan2(t, s)); luz.caixa(x - s * 1.25, 4.9, z - t * 1.25, .55, .22, .55, 0xffffff); POSTES.push([x - s * 2, z - t * 2]); }
+  const mJan = JANELAS.map((j, i) => { const m = new THREE.MeshLambertMaterial({ color: 0x3d5168, emissive: i ? 0x000000 : 0xffc25a }); const o = j.malha(m); o.castShadow = false; S.add(o); return m; }), mLuz = new THREE.MeshBasicMaterial({ color: 0xffffff }); { const o = luz.malha(mLuz); o.castShadow = false; S.add(o); }
+  // manchas de luz no chão: postes e farol das bikes
+  const brilho = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.45, '#8a8a8a'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const PL = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), mPoca = new THREE.MeshBasicMaterial({ map: brilho, color: 0xffb860, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), mFarol = mPoca.clone(); mFarol.color.set(0xfff0c0);
+  const pocas = new THREE.InstancedMesh(PL, mPoca, POSTES.length), farois = new THREE.InstancedMesh(PL, mFarol, J.atores.length + J.guardas.length); pocas.frustumCulled = farois.frustumCulled = false; S.add(pocas, farois);
+  { const m = new THREE.Matrix4(); POSTES.forEach(([x, z], i) => { m.makeScale(17, 1, 17).setPosition(x, .16, z); pocas.setMatrixAt(i, m); }); }
+
+  // ---- hora do dia ----
+  // [hora, horizonte, meio, topo, cor do sol, força, céu, chão, força ambiente, noite]
+  const DIA = [[0, 0x232c5e, 0x1a2350, 0x0b1030, 0x9db4ff, 1, 0x9aaaf0, 0x6a6080, 1.75, 1], [4.8, 0x232c5e, 0x1a2350, 0x0b1030, 0x9db4ff, 1, 0x9aaaf0, 0x6a6080, 1.75, 1], [6.3, 0xffb98a, 0xf09aa0, 0x5a7ac8, 0xffb988, 1.7, 0xc4ccff, 0xb08060, 1.4, .35], [8, 0xe4f1fb, 0xa9d8f4, 0x4aa3e0, 0xffefd2, 2.6, 0xd8ecff, 0xc7a070, 1.7, 0], [15.5, 0xe4f1fb, 0xa9d8f4, 0x4aa3e0, 0xffefd2, 2.6, 0xd8ecff, 0xc7a070, 1.7, 0], [17.3, 0xffd9a8, 0xff9e7a, 0x4aa3d8, 0xffe2b0, 2.6, 0xcfe8ff, 0xc78a5a, 1.7, 0], [18.7, 0xe07a62, 0xa05c88, 0x34407e, 0xff9a6a, 1.6, 0xa8a4e6, 0x7a5a60, 1.35, .6], [20, 0x232c5e, 0x1a2350, 0x0b1030, 0x9db4ff, 1, 0x9aaaf0, 0x6a6080, 1.75, 1], [24, 0x232c5e, 0x1a2350, 0x0b1030, 0x9db4ff, 1, 0x9aaaf0, 0x6a6080, 1.75, 1]];
+  let horaV = -9, noite = 0; const kA = new THREE.Color(), kB = new THREE.Color(), kC = new THREE.Color(), kM = new THREE.Color(), kT = new THREE.Color(), VIDRO = new THREE.Color(0x3d5168);
+  function aplicaHora(h) {
+    if (Math.abs(h - horaV) < .02) return; horaV = h; let i = 0; while (DIA[i + 1][0] < h) i++; const a = DIA[i], b = DIA[i + 1], k = (h - a[0]) / (b[0] - a[0]), mistura = (c, n) => c.set(a[n]).lerp(kT.set(b[n]), k), num = n => a[n] + (b[n] - a[n]) * k;
+    mistura(kA, 1); mistura(kB, 2); mistura(kC, 3); mistura(sol.color, 4); sol.intensity = num(5); mistura(hemi.color, 6); mistura(hemi.groundColor, 7); hemi.intensity = num(8); noite = num(9); S.fog?.color.copy(kA);
+    const g = S.userData.ceu.geometry, p = g.attributes.position, c = g.attributes.color; for (let v = 0; v < p.count; v++) { const y = p.getY(v) / 380; if (y < .12) kM.copy(kA); else if (y < .3) kM.lerpColors(kA, kB, (y - .12) / .18 * .5); else kM.lerpColors(kB, kC, min(1, (y - .3) / .35 + .35)); c.setXYZ(v, kM.r, kM.g, kM.b); } c.needsUpdate = true;
+    const t = h / 24 * 2 * PI + 2.2; DIR.set(42 * cos(t), 46 + 8 * cos(h / 6 * PI), 42 * sin(t)); mJan[0].emissiveIntensity = noite; mLuz.color.set(0xcfc8b8).lerp(kT.set(0xffe6a0), noite); mPoca.opacity = noite * .55; mFarol.opacity = noite * .5; pocas.visible = farois.visible = noite > .05;
+  }
   S.add(chao.malha(mat)); chao.p = null; qd.forEach(l => S.add(l.malha(mat)));
 
   // ---- personagens ----
@@ -204,13 +226,13 @@ export function criarCena(canvas, J) {
   const dSeguro = disco(RAIO_SEGURO, 0x2fd07a, .6), dVista = disco(RAIO_VISTA, 0xffc93c, .5, RAIO_VISTA - .35), dPonto = disco(1.6, 0xffc93c, .7, 1.2), dMira = disco(1.25, 0xe5352b, .95, .95), dPuxa = disco(.95, 0xffffff, .75);
   const feixe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x2fd07a, transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, fog: false })); feixe.visible = false; S.add(feixe);
   // pilhas de pizza: carregadas e caídas, tudo numa malha instanciada
-  const NZ = 420, caixas = new THREE.InstancedMesh(CX, new THREE.MeshLambertMaterial(), NZ), COR = [new THREE.Color(0xfff8ea), new THREE.Color(0xe5352b)]; caixas.castShadow = true; caixas.frustumCulled = false; S.add(caixas);
+  const NZ = 760, caixas = new THREE.InstancedMesh(CX, new THREE.MeshLambertMaterial(), NZ), COR = [new THREE.Color(0xfff8ea), new THREE.Color(0xe5352b)]; caixas.castShadow = true; caixas.frustumCulled = false; S.add(caixas);
   const pq = new THREE.Quaternion(), pe = new THREE.Vector3(), pz = new THREE.Vector3(), EY = new THREE.Vector3(0, 1, 0); for (let i = 0; i < NZ; i++) caixas.setColorAt(i, COR[i % 2]);
   function pilhas(t) {
     let n = 0; const poe = (x, y, z, ry, s, c) => { if (n >= NZ) return; mm.compose(pz.set(x, y, z), pq.setFromAxisAngle(EY, ry), pe.set(s, .11, s)); caixas.setMatrixAt(n, mm); caixas.setColorAt(n++, COR[c % 2]); };
-    for (let i = 0; i < J.atores.length; i++) { const a = J.atores[i], r = figs[i].r ?? 0; for (let k = 0; k < a.pizzas; k++) { const b = sin(t * 5 + i) * .0016 * k * k, d = -.62 - k * .012; poe(a.x + sin(r) * d + cos(r) * b, a.y + (a.modo === 'bike' ? 1.12 : 1) + k * .125, a.z + cos(r) * d - sin(r) * b, r + sin(k * 2.1) * .12, .72, k); } }
+    for (let i = 0; i < J.atores.length; i++) { const a = J.atores[i], r = figs[i].r ?? 0; for (let k = 0; k < a.pizzas; k++) { const b = sin(t * 5 + i) * .0022 * (k % 10) ** 2, d = -.62 - (k % 10) * .012; const q = Math.floor(k / 10), h = k % 10, l = b + [0, .72, -.72, .36, -.36][q], f = d - [0, 0, 0, .72, .72][q]; poe(a.x + sin(r) * f + cos(r) * l, a.y + (a.modo === 'bike' ? 1.12 : 1) + h * .125, a.z + cos(r) * f - sin(r) * l, r + sin(k * 2.1) * .1, .68, k); } } // colunas de dez, para a pilha não tapar a visão
     J.chao.forEach((c, k) => { if (c.t > 23 && Math.floor(t * 8) % 2) return; poe(c.x, max(.08, 1.4 + c.t * 4 - c.t * c.t * 14) + (c.t > .6 ? .06 + Math.abs(sin(t * 4 + k)) * .1 : 0), c.z, c.g + (c.t < .6 ? c.t * 9 : t), .8, k); });
-    caixas.count = n; caixas.instanceMatrix.needsUpdate = true; if (n) caixas.instanceColor.needsUpdate = true;
+    caixas.material.emissive.setRGB(noite * .2, noite * .12, noite * .1); caixas.count = n; caixas.instanceMatrix.needsUpdate = true; if (n) caixas.instanceColor.needsUpdate = true;
   }
   // o bolo da mansão
   const bolo = new THREE.Group(); { mk(bolo, C12, lam(0xf2e2c0), 0, .06, 0, .85, .12, .85); mk(bolo, C12, lam(0xff8fb8), 0, .4, 0, .72, .56, .72); mk(bolo, C12, lam(0xfff8ea), 0, .9, 0, .52, .46, .52); mk(bolo, C12, lam(0xff8fb8), 0, 1.3, 0, .32, .36, .32); mk(bolo, C12, lam(0xffc93c), 0, 1.62, 0, .06, .3, .06); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; mk(bolo, CX, lam(0xe5352b), cos(a) * .62, .72, sin(a) * .62, .13, .13, .13); } bolo.visible = false; S.add(bolo); }
@@ -218,28 +240,29 @@ export function criarCena(canvas, J) {
   const festa = new THREE.Group(); { mk(festa, CX, lam(0xe5352b), 0, .5, 0, 5, 1, 1.6); mk(festa, CX, lam(0xfff8ea), 0, 1.03, 0, 5.2, .08, 1.8); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2, x = cos(a) * 6.5, z = sin(a) * 6.5; mk(festa, C12, lam(0xf2efe6), x, 1.9, z, .09, 3.8, .09); mk(festa, CX, lam([0xe5352b, 0xffc93c, 0x2f6fd0, 0x2fd07a][i % 4]), x, 3.9, z, .5, .5, .5); }
     festa.povo = [0xffc93c, 0x2f6fd0, 0x7a3fd0, 0x2fd07a, 0xff8fb8, 0xff8a3c].map((c, i) => { const g = new THREE.Group(), x = (i % 3 - 1) * 1.6, z = i < 3 ? -1.7 : 1.7; mk(g, C12, lam(c), 0, .75, 0, .36, 1.5, .36); mk(g, C12, lam(PELES[i % 5]), 0, 1.7, 0, .25, .42, .25); mk(g, CONE4, lam([0xe5352b, 0xffc93c][i % 2]), 0, 2.15, 0, .26, .5, .26); g.position.set(x, 0, z); festa.add(g); return g; }); festa.visible = false; S.add(festa); }
   const dFesta = disco(CFG.raioFesta, 0x2fd07a, .45), dEvento = disco(CFG.boloRaio, 0xff8fb8, .6), rondas = J.guardas.map(() => disco(CFG.visaoGuarda, 0x2f6fff, .35, CFG.visaoGuarda - .3));
+  const dColeta = J.pizz.map(() => disco(CFG.raioColeta, 0xffc93c, .55, CFG.raioColeta - .6));
   // morador na porta
   const morador = new THREE.Group(); { morador.r = lam(0xffffff); morador.p = lam(0xffffff); morador.h = lam(0xffffff); mk(morador, C12, morador.r, 0, .75, 0, .38, 1.5, .38); mk(morador, C12, morador.p, 0, 1.72, 0, .27, .44, .27); mk(morador, C12, morador.h, 0, 2, 0, .3, .16, .3); morador.visible = false; S.add(morador); }
   const humor = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); humor.scale.set(5.6, 1.4, 1); humor.visible = false; S.add(humor); const humores = {};
 
   // partículas em blocos
   const NP = 160, parts = new THREE.InstancedMesh(CX, new THREE.MeshLambertMaterial(), NP), pp = Array.from({ length: NP }, () => ({ t: 0 })); parts.frustumCulled = false; S.add(parts); let ip = 0; const mm = new THREE.Matrix4(), cc = new THREE.Color(); for (let i = 0; i < NP; i++) { mm.makeScale(0, 0, 0); parts.setMatrixAt(i, mm); parts.setColorAt(i, cc); }
-  const POEIRA = ['#e9dfd0', '#cfc4b8'];
+  const FAISCA = [['#e9dfd0', '#cfc4b8'], ['#5fd0ff', '#ffffff'], ['#ff9a2e', '#ffe08a'], ['#d05cff', '#ffc0ff']];
   function estouro(x, y, z, cores, n = 12, f = 5) { for (let i = 0; i < n; i++) { const p = pp[ip], a = Math.random() * 6.3; Object.assign(p, { x, y, z, vx: cos(a) * f * Math.random(), vy: 2 + Math.random() * f, vz: sin(a) * f * Math.random(), t: .7 + Math.random() * .4, s: .12 + Math.random() * .16 }); parts.setColorAt(ip, cc.set(cores[i % cores.length])); ip = (ip + 1) % NP; } parts.instanceColor.needsUpdate = true; }
 
   // ---- câmera ----
-  const C = { yaw: 0, pitch: .3, d: 8, tremor: 0, y: 0, x: J.eu.x, z: J.eu.z, titulo: true };
+  const C = { yaw: 0, mira: false, om: 0, ox: 0, oz: 0, pitch: .3, d: 8, tremor: 0, y: 0, x: J.eu.x, z: J.eu.z, titulo: true };
   const alvoV = new THREE.Vector3();
   function camera(dt) {
     const e = J.eu;
     if (C.titulo) { const t = J.t * .06 + 2.2; cam.position.set(-10 + cos(t) * 62, 34, -40 + sin(t) * 62); cam.lookAt(-10, 3, -40); C.x = -10; C.z = -40; return; }
     const k = 1 - Math.exp(-14 * dt); C.x += (e.x - C.x) * k; C.z += (e.z - C.z) * k; if (hypot(C.x - e.x, C.z - e.z) > 12) { C.x = e.x; C.z = e.z; }
-    const vert = cam.aspect < 1, quer = (e.modo === 'bike' ? 8.2 + e.v * .12 : 6.8) * (vert ? 1.15 : 1), h = 1.9;
+    const vert = cam.aspect < 1, quer = (e.modo === 'bike' ? 8.2 + e.v * .12 : 6.8) * (vert ? 1.15 : 1) * (C.mira ? .72 : 1), h = 1.9; C.om += ((C.mira ? 1.5 : 0) - C.om) * (1 - Math.exp(-12 * dt)); const om = C.om * M.raio(C.x, C.z, C.x - cos(C.yaw) * 1.5, C.z + sin(C.yaw) * 1.5, .2, h, h), ox = -cos(C.yaw) * om, oz = sin(C.yaw) * om; C.ox = ox; C.oz = oz;
     const cp = cos(C.pitch), dx = -sin(C.yaw) * cp, dz = -cos(C.yaw) * cp, dy = sin(C.pitch); C.y += ((e.y || 0) * .55 - C.y) * (1 - Math.exp(-12 * dt));
     const fr = M.raio(C.x, C.z, C.x + dx * quer, C.z + dz * quer, .3, h, h + dy * quer), alvo = max(1.6, fr * quer - .15);
     C.d += (alvo - C.d) * (alvo < C.d ? 1 - Math.exp(-25 * dt) : 1 - Math.exp(-4 * dt)); C.tremor *= Math.exp(-7 * dt); const tr = () => (Math.random() - .5) * C.tremor;
-    cam.position.set(C.x + dx * C.d + tr(), max(.5, h + C.y + dy * C.d + tr()), C.z + dz * C.d + tr()); cam.lookAt(C.x, h + C.y, C.z);
-    const fov = (vert ? 72 : 62) + max(0, e.v - 11) * 1.4; if (Math.abs(cam.fov - fov) > .1) { cam.fov += (fov - cam.fov) * min(1, 5 * dt); cam.updateProjectionMatrix(); }
+    cam.position.set(C.x + ox + dx * C.d + tr(), max(.5, h + C.y + dy * C.d + tr()), C.z + oz + dz * C.d + tr()); cam.lookAt(C.x + ox, h + C.y, C.z + oz);
+    const fov = (vert ? 72 : 62) + max(0, e.v - 11) * 1.4 - (C.mira ? 8 : 0); if (Math.abs(cam.fov - fov) > .1) { cam.fov += (fov - cam.fov) * min(1, 5 * dt); cam.updateProjectionMatrix(); }
   }
 
   // ---- quadro ----
@@ -250,6 +273,7 @@ export function criarCena(canvas, J) {
 
   function quadro(dt, chamariz, aj) {
     const e = J.eu, t = performance.now() / 1000; camera(dt);
+    aplicaHora(C.titulo ? 17.3 : J.hora); if (farois.visible) { farois.count = 0; GENTE.forEach((a, i) => { if (a.modo !== 'bike' || a.caido > 0) return; const r = figs[i].r ?? a.rumo; mm.compose(pz.set(a.x + sin(r) * 4, .18, a.z + cos(r) * 4), pq.setFromAxisAngle(EY, r), pe.set(4.4, 1, 8)); farois.setMatrixAt(farois.count++, mm); }); farois.instanceMatrix.needsUpdate = true; }
     S.userData.ceu.position.set(cam.position.x, 0, cam.position.z);
     sol.target.position.set(C.x, 0, C.z); sol.position.copy(sol.target.position).add(DIR);
     giros.forEach((g, i) => g.rotation.y = t * .8 + i);
@@ -266,10 +290,10 @@ export function criarCena(canvas, J) {
       f.bE.rotation.x = bike ? -1.25 : -s * min(.8, a.v * .11); f.bD.rotation.x = bike ? -1.25 : s * min(.8, a.v * .11); f.bE.rotation.z = f.bD.rotation.z = 0; f.pE.rotation.z = f.pD.rotation.z = 0;
       if (a.anim.chute > 0) { const p = a.anim.lado > 0 ? f.pE : f.pD; p.rotation.x = bike ? -.4 : -1.5; p.rotation.z = (a.anim.lado > 0 ? 1 : -1) * 1.3; }
       if (a.anim.roubo > 0) { f.bE.rotation.z = 1.4; f.bD.rotation.z = -1.4; } if (a.anim.pau > 0) f.bD.rotation.x = -3 + (0.35 - a.anim.pau) * 6;
-      f.bE.visible = a.estrago < 2; f.bD.visible = a.estrago < 3; f.roupa.color.copy(f.corBase); if (a.estrago) f.roupa.color.lerp(cc.set(0x7a3020), .2 + a.estrago * .15);
+      f.bE.visible = a.estrago < 2; f.bD.visible = a.estrago < 3; f.roupa.color.copy(f.corBase); if (a.estrago) f.roupa.color.lerp(cc.set(0x7a3020), .2 + a.estrago * .15); f.roupa.emissive.copy(f.roupa.color).multiplyScalar(noite * .4); // à noite a roupa se destaca
       c.visible = !(a.imune > 0 && a.caido <= 0 && Math.floor(t * 9) % 2 && a.modo === 'pe'); f.bolsa.visible = f.tampa.visible = !!a.pedido; if (a.pedido) f.bolsa.material.color.set(a.pedido.prato.cor);
-      if (a.tTurbo > 0 && dt && Math.random() < dt * 45) estouro(a.x - sin(a.rumo) * .9, .35, a.z - cos(a.rumo) * .9, [Math.random() < .5 ? '#ffffff' : '#5fd0ff'], 1, 2);
-      if (a.drift && dt && dc < 60 && Math.random() < dt * 40) estouro(a.x - sin(a.rumo) * .7, .15, a.z - cos(a.rumo) * .7, POEIRA, 1, 1.6);
+      if ((a.tTurbo > 0 || a.mini > 0) && dt && Math.random() < dt * 45) estouro(a.x - sin(a.rumo) * .9, .35, a.z - cos(a.rumo) * .9, [Math.random() < .5 ? '#ffffff' : '#5fd0ff'], 1, 2);
+      if (a.drift && dt && dc < 60 && Math.random() < dt * 50) estouro(a.x - sin(a.rumo) * .7, .15, a.z - cos(a.rumo) * .7, FAISCA[J.nivelDrift(a)], J.nivelDrift(a) ? 2 : 1, 1.6 + J.nivelDrift(a));
       if (f.luzes) { const l = a.bot.alvo ? Math.floor(t * 6) % 2 : 2; f.luzes.forEach((m, k) => m.scale.y = l === 2 ? .16 : l === k ? .34 : .06); }
       f.proc.visible = a.ficha > 0 && dc < 60 && !C.titulo && a !== e; if (f.proc.visible) f.proc.position.set(a.x, 3.5, a.z);
       const b = f.bike; if (bike) { b.position.set(a.x, a.y + wy, a.z); b.rotation.set(0, f.r, 0); b.rotateX(-f.w); b.rotateZ(f.inc); } else { b.position.set(a.bike.x, .1, a.bike.z); b.rotation.set(0, a.bike.rumo, 0); b.rotateZ(1.35); } b.rodas.forEach(r => { if (!VEICULOS[a.veic].motor) r.rotation.x += a.v * dt * 2.4; });
@@ -286,6 +310,7 @@ export function criarCena(canvas, J) {
     if (on && pizza) { festa.position.set(F.local.x, 0, F.local.z); dFesta.position.x = F.local.x; dFesta.position.z = F.local.z; festa.povo.forEach((g, i) => { g.position.y = Math.abs(sin(t * 5 + i)) * .35; g.rotation.y = t + i; }); }
     if (dEvento.visible) { dEvento.position.x = F.local.x; dEvento.position.z = F.local.z; dEvento.scale.setScalar(1 + sin(t * 4) * .05); }
     const B = J.bolo; bolo.visible = !!B; if (B) { const d = B.dono; bolo.position.set(B.x, d ? d.y + (d.modo === 'bike' ? 2.4 : 2.1) : .05 + Math.abs(sin(t * 4)) * .2, B.z); bolo.rotation.y = d ? d.rumo : t * 1.5; bolo.scale.setScalar(d ? .85 : 1.3); }
+    dColeta.forEach((m, i) => { const z = J.pizz[i]; m.visible = roda && pizza && !C.titulo; if (!m.visible) return; const ok = J.temPizza(e, z); m.position.x = z.p.coleta.x; m.position.z = z.p.coleta.z; m.material.color.set(ok ? 0xffc93c : 0x8a8494); m.material.opacity = ok ? .8 : .35; m.scale.setScalar(ok ? 1 + sin(t * 5) * .06 : 1); });
     rondas.forEach((m, i) => { const g = J.guardas[i]; m.visible = !C.titulo && !(roda && pizza) && hypot(g.x - e.x, g.z - e.z) < CFG.visaoGuarda + 14; m.position.x = g.x; m.position.z = g.z; m.material.color.set(g.bot.alvo ? 0xe5352b : 0x2f6fff); });
     const al = aj?.alvo; dMira.visible = !!al; dPuxa.visible = !!al && aj.puxa > .05; if (al) { dMira.position.x = dPuxa.position.x = al.x; dMira.position.z = dPuxa.position.z = al.z; dMira.scale.setScalar(1 + sin(t * 8) * .06); dMira.material.color.set(aj.crime ? 0x9a93a6 : aj.golpe === 'pau' ? 0xffc93c : 0xe5352b); dPuxa.scale.setScalar(max(.05, min(1, aj.puxa))); }
     const o = e.pedido, v = !!o && !C.titulo; dSeguro.visible = dVista.visible = feixe.visible = v; dPonto.visible = false;
@@ -305,10 +330,10 @@ export function criarCena(canvas, J) {
   const fotos = new Map();
   function fotoCasa(c) {
     if (fotos.has(c.id)) return fotos.get(c.id);
-    const W = 320, H = 200, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), k = new THREE.PerspectiveCamera(50, W / H, .5, 420), P = c.L.P(c.prof + 15, c.larg / 2 + 5), nevoa = S.fog, oc = [];
-    S.traverse(o => { if (o.visible && (o.isSprite || o === feixe || o === dSeguro || o === dVista || o === morador || o === bolo || o === festa || o === caixas || o === dFesta || o === dEvento || rondas.includes(o) || figs.some(f => f.g === o || f.bike === o))) { o.visible = false; oc.push(o); } });
+    const W = 320, H = 200, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }), k = new THREE.PerspectiveCamera(50, W / H, .5, 420), P = c.L.P(c.prof + 15, c.larg / 2 + 5), nevoa = S.fog, oc = [], hv = horaV; aplicaHora(10);
+    S.traverse(o => { if (o.visible && (o.isSprite || o === feixe || o === dSeguro || o === dVista || o === morador || o === bolo || o === festa || o === caixas || o === dFesta || o === dEvento || rondas.includes(o) || dColeta.includes(o) || figs.some(f => f.g === o || f.bike === o))) { o.visible = false; oc.push(o); } });
     const [ax, az] = c.L.P(c.prof / 2, c.larg / 2 + .6); k.position.set(P[0], 7.5, P[1]); k.lookAt(ax, 2.6, az); S.fog = null; sol.target.position.set(ax, 0, az); sol.position.copy(sol.target.position).add(DIR); sol.target.updateMatrixWorld();
-    S.userData.ceu.position.set(P[0], 0, P[1]); R.setRenderTarget(rt); R.render(S, k); const b = new Uint8Array(W * H * 4); R.readRenderTargetPixels(rt, 0, 0, W, H, b); R.setRenderTarget(null); rt.dispose(); S.fog = nevoa; oc.forEach(o => o.visible = true);
+    S.userData.ceu.position.set(P[0], 0, P[1]); R.setRenderTarget(rt); R.render(S, k); const b = new Uint8Array(W * H * 4); R.readRenderTargetPixels(rt, 0, 0, W, H, b); R.setRenderTarget(null); rt.dispose(); S.fog = nevoa; horaV = -9; aplicaHora(hv); oc.forEach(o => o.visible = true);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), im = g.createImageData(W, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((H - 1 - y) * W + x) * 4, j = (y * W + x) * 4; for (let q = 0; q < 3; q++) { const v = b[i + q] / 255; im.data[j + q] = 255 * (v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055); } im.data[j + 3] = 255; }
     g.putImageData(im, 0, 0); const u = cv.toDataURL('image/jpeg', .85); fotos.set(c.id, u); return u;

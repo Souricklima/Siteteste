@@ -13,8 +13,9 @@ export const CFG = {
   pesoCarga: 0.8,          // quem carrega pedido anda mais devagar: dá para alcançar
   folegoCarga: 1.7,         // e cansa mais rápido
   turboVel: 1.75, turboDura: 1.6, turboRecarga: 8, // arranque da bike; pegar um pedido recarrega na hora
-  // manobras: pular passa por cima de linha e chute; empinar e derrapar enchem o turbo
-  pulo: 6.4, gravidade: 18, alturaEsquiva: 0.35, empinaSegura: 2, empinaCai: 2.7, empinaTurbo: 0.34, driftVel: 7, driftGiro: 2.1, driftTurbo: 0.22,
+  // manobras: pular passa por cima de linha e chute; empinar enche o turbo; derrapar carrega um impulso que solta no fim da curva
+  pulo: 6.4, gravidade: 18, alturaEsquiva: 0.35, empinaSegura: 2, empinaCai: 2.7, empinaTurbo: 0.34, driftVel: 7, driftGiro: 2.1, driftNivel: [0.32, 0.85, 1.5], miniDura: [0.6, 1.1, 1.7], miniVel: 1.5,
+  segPorHora: 30, // relógio do bairro
   // embalo: quem segura para a frente depois do turbo continua acima da velocidade normal
   embalo: 0.42, embaloFica: 0.16, embaloDura: 5,
   distMin: 100, distMax: 190,              // distância mínima da pizzaria até o cliente
@@ -28,10 +29,10 @@ export const CFG = {
   // guardas: só ligam para agressão à toa. Vista por eles suja a ficha na hora; escondida, na segunda denúncia
   guardas: 3, visaoGuarda: 24, limpaFicha: 25, multa: 0.08, multaMin: 15, multaMax: 200,
   // Hora da Pizza
-  festaIntervalo: 110, festaAviso: 15, festaDura: 110, raioFesta: 6.5, maxPilha: 20, estoque: 12, repoe: 0.8,
-  pesoPizza: 0.02, puxaPilha: 0.5, premios: [250, 120, 60], porPizza: 3,
+  festaIntervalo: 110, festaAviso: 15, festaDura: 110, raioFesta: 6.5, maxPilha: 50, porPizzaria: 10, renova: 30, raioColeta: 4.6,
+  pesoPizza: 0.012, puxaPilha: 0.5, premios: [250, 120, 60], porPizza: 2,
   // Pedido especial: um bolo só, pesado, para a mansão
-  boloDura: 180, boloPeso: 0.68, boloTurbo: 1.2, boloEntrega: 6, boloRaio: 4, boloBase: 200, boloSegundo: 3, boloTeto: 90,
+  boloDura: 180, boloPeso: 0.68, boloTurbo: 1.2, boloEntrega: 2.5, boloGente: 3, boloLota: 1.6, boloMudas: 6, boloRaio: 4, boloBase: 200, boloSegundo: 3, boloTeto: 90,
   parteDono: 0.25,          // quanto o dono da pizzaria ganha de cada entrega
 };
 export const PRATOS = [
@@ -60,19 +61,19 @@ export const dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
 
 export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   const J = {
-    mundo, rnd, t: 0, atores: [], guardas: [], chao: [], pedidos: [], linhas: [], voando: [], eventos: [], proxPedido: 1,
-    pizz: mundo.pizzarias.map((p, i) => ({ p, id: i, nome: p.nome, fila: [], prox: 1 + Math.floor(rnd() * 40), pronto: null, chamada: null, estoque: 0, t: 1 + i * 2.5, dono: null })),
-    totais: { pedidos: 0, entregas: 0, roubadas: 0, cancelados: 0, destruidos: 0, perdidos: 0, chutes: 0, roubos: 0, paus: 0, linhas: 0, multas: 0, fichas: 0, festas: 0, pizzas: 0, bolos: 0, bolosEntregues: 0 },
+    mundo, rnd, t: 0, hora: 8, atores: [], guardas: [], chao: [], pedidos: [], linhas: [], voando: [], eventos: [], proxPedido: 1,
+    pizz: mundo.pizzarias.map((p, i) => ({ p, id: i, nome: p.nome, fila: [], prox: 1 + Math.floor(rnd() * 40), pronto: null, chamada: null, t: 1 + i * 2.5, dono: null })),
+    totais: { pedidos: 0, entregas: 0, roubadas: 0, cancelados: 0, destruidos: 0, perdidos: 0, chutes: 0, roubos: 0, paus: 0, linhas: 0, multas: 0, fichas: 0, festas: 0, pizzas: 0, bolos: 0, bolosEntregues: 0, boloMudou: 0 },
     bolo: null, festa: { tipo: 'pizza', fase: 'espera', t: 100, local: null, total: 0, vez: 0, placar: [] },
   };
   const emite = (tipo, d = {}) => J.eventos.push({ tipo, ...d });
 
   const novoAtor = (nome, cor, x, z, bot) => ({
     id: J.atores.length, nome, cor, x, z, rumo: 0, v: 0, vx: 0, vz: 0, kx: 0, kz: 0, modo: 'bike', veic: 0,
-    folego: 1, cansado: false, turbo: 1, tTurbo: 0, y: 0, vy: 0, cdPulo: 0, emp: 0, drift: false, rumoV: 0, embalo: 0, querBike: true, caido: 0, lento: 0, imune: 0, monta: 0, cdChute: 0, cdRoubo: 0, cdPau: 0, cdLinha: 0, cdBatida: 0,
-    paus: 1, linhas: 1, maxLinhas: 1, estrago: 0, tEstrago: 0, pedido: null, senha: null, entrega: 0, pizzas: 0, festa: 0, tPizza: 0, protPizza: 0, bolo: false, tBolo: 0, ficha: 0, tFicha: 0, denuncias: 0, vitima: null, revide: null,
+    folego: 1, cansado: false, turbo: 1, tTurbo: 0, y: 0, vy: 0, cdPulo: 0, emp: 0, drift: false, giro: 0, mini: 0, rumoV: 0, embalo: 0, querBike: true, caido: 0, lento: 0, imune: 0, monta: 0, cdChute: 0, cdRoubo: 0, cdPau: 0, cdLinha: 0, cdBatida: 0,
+    paus: 1, linhas: 1, maxLinhas: 1, estrago: 0, tEstrago: 0, pedido: null, senha: null, entrega: 0, pizzas: 0, festa: 0, tPizza: 0, protPizza: 0, peg: [], bolo: false, tBolo: 0, ficha: 0, tFicha: 0, denuncias: 0, vitima: null, revide: null,
     dinheiro: 0, casa: false, bike: { x, z, rumo: 0 }, bot, anim: { chute: 0, pau: 0, roubo: 0 },
-    input: { mx: 0, mz: 0, corre: false, empina: false, drift: false }, stats: { proprias: 0, roubadas: 0, ganho: 0, tombos: 0, tentou: 0, turbos: 0, pulos: 0, esquivas: 0, multas: 0, festas: 0, bolos: 0, fichas: 0, roubos: 0, derrubou: 0, senhas: 0, tEspera: 0, tCarga: 0, tTotal: 0 },
+    input: { mx: 0, mz: 0, corre: false, empina: false, drift: false }, stats: { proprias: 0, roubadas: 0, ganho: 0, tombos: 0, tentou: 0, turbos: 0, pulos: 0, drifts: 0, esquivas: 0, multas: 0, festas: 0, bolos: 0, fichas: 0, roubos: 0, derrubou: 0, senhas: 0, tEspera: 0, tCarga: 0, tTotal: 0 },
   });
   const ini = mundo.pizzarias[0].L.P(19, 4);
   const eu = novoAtor('Você', 0xffffff, ini[0], ini[1], null);
@@ -112,7 +113,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     a.dinheiro -= v; if (vit) vit.dinheiro += parte; a.ficha = 0; a.vitima = null; g.bot.alvo = null; a.stats.multas++; J.totais.multas++;
     if (a.modo === 'bike') { a.bike = { x: a.x, z: a.z, rumo: a.rumo }; a.modo = 'pe'; }
     if (a.pedido) larga(a, (rnd() - 0.5) * 3, (rnd() - 0.5) * 3); if (a.bolo) soltaBolo(a);
-    a.caido = 1.8; a.lento = 2.5; a.imune = 4; a.v = 0; a.tTurbo = 0; emite('multou', { a, g, v, parte, vit });
+    a.caido = 1.8; a.lento = 2.5; a.imune = 4; a.v = 0; a.tTurbo = a.mini = a.giro = 0; emite('multou', { a, g, v, parte, vit });
   };
 
   // ---------- pedidos e pizzarias ----------
@@ -131,7 +132,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   const some = o => { if (o.dono) { o.dono.pedido = null; o.dono.entrega = 0; } J.pedidos.splice(J.pedidos.indexOf(o), 1); };
 
   function pizzariaPasso(z, dt) {
-    if (rolando()) { z.estoque = min(CFG.estoque, z.estoque + CFG.repoe * dt); return; } // na festa as senhas ficam guardadas
+    if (rolando()) return; // na festa as senhas ficam guardadas
     if (!z.pronto && !(J.festa.fase === 'aviso' && J.festa.tipo === 'pizza') && ativos() < CFG.maxPedidos) {
       z.t -= dt;
       if (z.t <= 0) { z.pronto = novoPedido(z); z.t = CFG.novoPedido[0] + rnd() * (CFG.novoPedido[1] - CFG.novoPedido[0]); emite('pronto', { z }); }
@@ -194,7 +195,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     a.pedido = null; a.entrega = 0; o.dono = null; o.x = a.x; o.z = a.z; o.vx = fx; o.vz = fz; o.chao = 0; o.protegido = 0;
   }
   J.seguro = a => (!!a.pedido && dist(a, a.pedido.casa.seguro) < RAIO_SEGURO) || J.naFesta(a);
-  const naPizzaria = a => mundo.pizzarias.some(p => a.x > p.area.x0 && a.x < p.area.x1 && a.z > p.area.z0 && a.z < p.area.z1);
+  const naPizzaria = a => !rolando() && mundo.pizzarias.some(p => a.x > p.area.x0 && a.x < p.area.x1 && a.z > p.area.z0 && a.z < p.area.z1);
   J.naPizzaria = naPizzaria;
 
   // Morador olhando: briga perto da porta fecha a casa; na segunda, cancela.
@@ -210,15 +211,15 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
 
   function acerta(quem, alvo, tipo, semCulpa) {
     if (alvo.caido > 0 || alvo.imune > 0 || J.seguro(alvo) || naPizzaria(alvo)) return false;
-    if (alvo.y > CFG.alturaEsquiva && tipo !== 'pau') { alvo.stats.esquivas++; emite('esquivou', { a: alvo, quem, tipo }); return false; }
+    if (alvo.y > CFG.alturaEsquiva && tipo !== 'pau') { alvo.stats.esquivas++; emite('esquivou', { a: alvo, quem, golpe: tipo }); return false; }
     const dx = alvo.x - quem.x, dz = alvo.z - quem.z, d = hypot(dx, dz) || 1, f = tipo === 'linha' ? 0 : 5;
     const fx = tipo === 'linha' ? sin(alvo.rumo) * 6 : dx / d * f, fz = tipo === 'linha' ? cos(alvo.rumo) * 6 : dz / d * f;
     if (alvo.modo === 'bike') { alvo.bike = { x: alvo.x, z: alvo.z, rumo: alvo.rumo }; alvo.modo = 'pe'; }
     const o = alvo.pedido, culpa = tipo !== 'linha' && !semCulpa && J.aToa(quem, alvo); alvo.revide = { a: quem, t: J.t };
     alvo.caido = CFG.tombo; alvo.lento = CFG.tombo + CFG.lento; alvo.imune = CFG.tombo + CFG.lento + CFG.imune; alvo.monta = 0;
-    alvo.kx = fx; alvo.kz = fz; alvo.v = 0; alvo.tTurbo = 0; alvo.emp = 0; alvo.estrago = min(3, alvo.estrago + 1); alvo.tEstrago = 25; alvo.stats.tombos++; quem.stats.derrubou++;
+    alvo.kx = fx; alvo.kz = fz; alvo.v = 0; alvo.tTurbo = 0; alvo.emp = 0; alvo.giro = alvo.mini = 0; alvo.estrago = min(3, alvo.estrago + 1); alvo.tEstrago = 25; alvo.stats.tombos++; quem.stats.derrubou++;
     if (o) { larga(alvo, fx * 1.3 + (rnd() - 0.5) * 3, fz * 1.3 + (rnd() - 0.5) * 3); }
-    emite('acertou', { quem, alvo, tipo, o });
+    emite('acertou', { quem, alvo, golpe: tipo, o });
     if (o) estraga(o, CFG.dano[tipo], 'queda');
     espalha(alvo); if (alvo.bolo) soltaBolo(alvo);
     bagunca(alvo, quem); if (culpa) crime(quem, alvo);
@@ -243,13 +244,20 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   function boloPasso(dt) {
     const b = J.bolo; if (!b) return;
     if (b.prot > 0) b.prot -= dt;
+    // juntou gente na porta de quem espera o bolo: a entrega muda de lugar e todo mundo tem que correr
+    const F = J.festa, gente = dist(b, F.local) < 26 ? J.atores.filter(x => x !== b.dono && dist(x, F.local) < 20).length : 0;
+    F.lota = gente >= CFG.boloGente ? F.lota + dt : max(0, F.lota - dt);
+    if (F.lota > CFG.boloLota && F.mudas < CFG.boloMudas && F.t > 20) {
+      const de = F.local, l = DESTINOS.filter(p => p !== de && dist(p, de) > 75 && dist(p, de) < 190); F.local = l[Math.floor(rnd() * l.length)]; F.lota = 0; F.mudas++; b.prog = 0;
+      if (b.dono) { b.prot = 3; b.dono.turbo = 1; } J.totais.boloMudou++; emite('boloMudou', { de, para: F.local });
+    }
     const a = b.dono;
     if (!a) {
       b.chao += dt; b.x += b.vx * dt; b.z += b.vz * dt; const k = Math.exp(-4 * dt); b.vx *= k; b.vz *= k; mundo.resolver(b, 0.7);
       const c = b.chao > 0.7 && J.atores.filter(c => !J.carga(c) && c.caido <= 0 && c.monta <= 0 && dist(c, b) < 2).sort((p, q) => dist(p, b) - dist(q, b))[0]; if (c) pegaBolo(c); return;
     }
     b.x = a.x; b.z = a.z; a.tBolo += dt;
-    if (dist(a, mundo.mansao) < CFG.boloRaio) { b.prog += dt; if (b.prog >= CFG.boloEntrega) fimBolo(a); } else b.prog = 0;
+    if (dist(a, J.festa.local) < CFG.boloRaio) { b.prog += dt; if (b.prog >= CFG.boloEntrega) fimBolo(a); } else b.prog = 0;
   }
   function fimBolo(a) {
     const F = J.festa, p = a ? J.premioBolo(a) : 0; if (a) { a.dinheiro += p; a.stats.ganho += p; a.stats.bolos++; J.totais.bolosEntregues++; }
@@ -259,7 +267,9 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   }
 
   // ---------- Hora da Pizza ----------
+  const DESTINOS = [mundo.mansao, mundo.praca, mundo.campo, ...mundo.casas.filter(c => c.premium).map(c => ({ nome: 'Casa de ' + c.nome, para: 'a casa de ' + c.nome, x: c.seguro.x, z: c.seguro.z, no: c.no }))];
   const LOCAIS = [mundo.praca, mundo.campo];
+  J.temPizza = (a, z) => (a.peg[z.id] || 0) <= J.t;
   J.placar = () => [...J.atores].sort((a, b) => b.festa - a.festa);
   J.chamaFesta = tipo => { if (J.festa.fase !== 'espera') return false; J.festa.tipo = tipo; J.festa.t = 0; return true; };
   function festaPasso(dt) {
@@ -267,13 +277,13 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     if (F.fase === 'espera' && F.t <= 0) { F.fase = 'aviso'; F.t = CFG.festaAviso; F.local = F.tipo === 'bolo' ? mundo.mansao : LOCAIS[F.vez++ % LOCAIS.length]; emite('festaAviso'); }
     else if (F.fase === 'aviso' && F.t <= 0 && F.tipo === 'bolo') {
       const n = mundo.nos.filter(n => n.tipo === 'cruz' && dist(n, mundo.mansao) > 150 && dist(n, mundo.mansao) < 230), c = n[Math.floor(rnd() * n.length)];
-      F.fase = 'rolando'; F.t = CFG.boloDura; J.totais.bolos++; J.bolo = { x: c.x, z: c.z, vx: 0, vz: 0, dono: null, prot: 0, prog: 0, chao: 0 };
+      F.fase = 'rolando'; F.t = CFG.boloDura; F.lota = F.mudas = 0; J.totais.bolos++; J.bolo = { x: c.x, z: c.z, vx: 0, vz: 0, dono: null, prot: 0, prog: 0, chao: 0 };
       for (const a of J.atores) { a.tBolo = 0; a.bolo = false; if (a.bot) a.bot.querBolo = rnd() < { honesto: 0.15, ladrao: 0.85, emboscador: 0.7 }[a.bot.papel]; }
       emite('boloComeca');
     }
     else if (F.fase === 'aviso' && F.t <= 0) {
       F.fase = 'rolando'; F.t = CFG.festaDura; F.total = 0; J.totais.festas++; J.chao = [];
-      for (const a of J.atores) { a.festa = a.pizzas = 0; a.ficha = 0; a.turbo = 1; } for (const z of J.pizz) z.estoque = CFG.estoque; for (const g of J.guardas) g.bot.alvo = null;
+      for (const a of J.atores) { a.festa = a.pizzas = 0; a.ficha = 0; a.turbo = 1; a.peg = []; } for (const g of J.guardas) g.bot.alvo = null;
       emite('festaComeca');
     } else if (F.fase === 'rolando' && F.tipo === 'bolo') { boloPasso(dt); if (J.bolo && F.t <= 0) fimBolo(null); }
     else if (F.fase === 'rolando' && F.t <= 0) {
@@ -284,9 +294,10 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     if (!rolando()) return;
     for (const a of J.atores) {
       a.tPizza -= dt; if (a.caido > 0 || a.pedido || a.tPizza > 0) continue;
-      if (a.pizzas && J.naFesta(a)) { a.pizzas--; a.festa++; F.total++; J.totais.pizzas++; a.tPizza = 0.09; emite('serviu', { a }); continue; }
-      const z = a.pizzas < CFG.maxPilha && J.pizz.find(z => z.estoque >= 1 && dist(a, z.p.balcao) < 3.4);
-      if (z) { z.estoque--; a.pizzas++; a.tPizza = 0.2; emite('empilhou', { a }); }
+      if (a.pizzas && J.naFesta(a)) { a.pizzas--; a.festa++; F.total++; J.totais.pizzas++; a.tPizza = 0.05; emite('serviu', { a }); continue; }
+      // passou na porta: leva a fornada inteira de uma vez, e só volta a ter ali depois de um tempo
+      const z = a.pizzas < CFG.maxPilha && J.pizz.find(z => J.temPizza(a, z) && dist(a, z.p.coleta) < CFG.raioColeta);
+      if (z) { const n = min(CFG.porPizzaria, CFG.maxPilha - a.pizzas); a.pizzas += n; a.peg[z.id] = J.t + CFG.renova; a.protPizza = max(a.protPizza, 1.2); emite('fornada', { a, z, n }); }
     }
     for (const c of J.chao) {
       c.t += dt; c.x += c.vx * dt; c.z += c.vz * dt; const k = Math.exp(-3.5 * dt); c.vx *= k; c.vz *= k; if (c.t < 1.5) mundo.resolver(c, 0.4);
@@ -320,7 +331,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     const alvo = melhorAlvo(a, CFG.alcanceRoubo, 2.2, b => J.roubavel(a, b));
     if (!alvo) return emite('vazio', { a });
     if (a.v < CFG.velRoubo) return emite('parado', { a });
-    if (alvo.y > CFG.alturaEsquiva) { alvo.stats.esquivas++; return emite('esquivou', { a: alvo, quem: a, tipo: 'puxao' }); }
+    if (alvo.y > CFG.alturaEsquiva) { alvo.stats.esquivas++; return emite('esquivou', { a: alvo, quem: a, golpe: 'puxao' }); }
     if (alvo.bolo) { if (J.bolo.prot > 0) return emite('vazio', { a }); a.stats.roubos++; J.totais.roubos++; alvo.cdRoubo = max(alvo.cdRoubo, 1.6); return pegaBolo(a); }
     if (alvo.pizzas > 0) { // leva metade da pilha
       if (alvo.protPizza > 0 || J.seguro(alvo) || naPizzaria(alvo)) return emite('vazio', { a });
@@ -364,6 +375,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
   }
 
   // ---------- movimento ----------
+  J.nivelDrift = a => CFG.driftNivel.filter(t => a.giro >= t).length;
   function move(a, dt) {
     const i = a.input, ox = a.x, oz = a.z;
     let mag = min(1, hypot(i.mx, i.mz)); if (a.caido > 0 || a.monta > 0) mag = 0;
@@ -375,18 +387,21 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     // no ar
     if (a.y > 0) { a.vy -= CFG.gravidade * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = a.vy = 0; emite('pousou', { a }); } } else if (a.cdPulo > 0) a.cdPulo -= dt;
     // empinada: enche o turbo, mas passar do ponto derruba
-    const emp = i.empina && a.modo === 'bike' && a.v > 3 && a.y === 0 && a.caido <= 0 && a.lento <= 0 && a.tTurbo <= 0;
+    const emp = i.empina && a.modo === 'bike' && a.v > 3 && a.y === 0 && a.caido <= 0 && a.lento <= 0 && a.tTurbo <= 0 && a.mini <= 0;
     if (emp) { a.emp += dt; if (a.emp > 0.25) a.turbo = min(1, a.turbo + CFG.empinaTurbo * dt); if (a.emp > CFG.empinaCai) { tomba(a); return; } } else a.emp = max(0, min(a.emp, 1) - dt * 5);
-    if (a.tTurbo > 0) a.embalo = 1;
+    if (a.tTurbo > 0 || a.mini > 0) a.embalo = 1;
     else if (a.embalo > 0) a.embalo = a.modo !== 'bike' || a.caido > 0 || a.lento > 0 || a.v < 4 ? 0 : mag > 0.85 ? max(0.01, a.embalo - dt / CFG.embaloDura) : max(0, a.embalo - dt * 1.5);
-    a.drift = false;
+    // drift: começa virando com a tecla e dura enquanto ela fica apertada; soltar com carga dá um impulso
+    const dq = mag > 0.05 ? dif(quer, a.rumo) : 0, pode = i.drift && a.modo === 'bike' && a.v > (a.drift ? 4 : CFG.driftVel) && a.y === 0 && a.emp === 0 && a.caido <= 0 && a.lento <= 0, vinha = a.drift;
+    a.drift = pode && (vinha || abs(dq) > 0.2);
+    if (a.drift) { if (!vinha) a.giro = 0; const antes = J.nivelDrift(a); if (abs(dq) > 0.12) a.giro += dt; if (J.nivelDrift(a) > antes) emite('carregou', { a, n: antes + 1 }); }
+    else if (vinha) { const n = J.nivelDrift(a); a.giro = 0; if (n && a.modo === 'bike' && a.caido <= 0 && a.lento <= 0) { a.mini = CFG.miniDura[n - 1]; a.stats.drifts++; emite('impulso', { a, n }); } }
     if (a.modo === 'bike') {
-      const V = VEICULOS[a.veic], tb = a.tTurbo > 0, topo = V.vel * (a.bolo ? CFG.boloPeso * peso * (tb ? CFG.boloTurbo : 1) : tb ? CFG.turboVel : max(corre ? 1.32 : 1, a.embalo > 0 ? 1 + CFG.embaloFica + (CFG.embalo - CFG.embaloFica) * a.embalo : 1) * peso * (a.pedido ? CFG.pesoCarga : max(0.6, 1 - a.pizzas * CFG.pesoPizza)));
+      const V = VEICULOS[a.veic], mt = a.mini > 0, tb = a.tTurbo > 0 || mt, topo = V.vel * (a.bolo ? CFG.boloPeso * peso * (tb ? CFG.boloTurbo : 1) : tb ? (a.tTurbo > 0 ? CFG.turboVel : CFG.miniVel) : max(corre ? 1.32 : 1, a.embalo > 0 ? 1 + CFG.embaloFica + (CFG.embalo - CFG.embaloFica) * a.embalo : 1) * peso * (a.pedido ? CFG.pesoCarga : max(0.6, 1 - a.pizzas * CFG.pesoPizza)));
       let alvoV = tb ? topo : topo * mag;
       if (mag > 0.05) {
-        const d = dif(quer, a.rumo); a.drift = !!i.drift && a.v > CFG.driftVel && a.y === 0 && a.emp === 0 && abs(d) > 0.2;
+        const d = dq;
         const gira = (5 - 2.4 * min(1, a.v / 14)) * (a.drift ? CFG.driftGiro : 1) * (a.y > 0 ? 0.35 : a.emp > 0.2 ? 0.5 : 1);
-        if (a.drift) a.turbo = min(1, a.turbo + (a.tTurbo > 0 ? 0 : CFG.driftTurbo * dt));
         a.rumo += max(-gira * dt, min(gira * dt, d)); a.curva = d;
         if (a.drift) alvoV *= 0.92; else if (abs(d) > 1) alvoV *= 0.4; else if (abs(d) > 0.5) alvoV *= 0.75;
       } else a.curva = 0;
@@ -396,14 +411,14 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
       if (mag > 0.05) a.rumo += max(-12 * dt, min(12 * dt, dif(quer, a.rumo)));
       a.v += max(-40 * dt, min(34 * dt, topo * mag - a.v));
     }
-    a.rumoV += dif(a.rumo, a.rumoV) * (1 - Math.exp(-(a.drift ? 5 : 22) * dt)); // no drift a bike aponta antes de ir
+    a.rumoV += dif(a.rumo, a.rumoV) * (1 - Math.exp(-(a.drift ? abs(dif(a.rumo, a.rumoV)) > 0.5 ? 9 : 14 : 22) * dt)); // no drift a bike aponta antes de ir
     a.x += (sin(a.rumoV) * a.v + a.kx) * dt; a.z += (cos(a.rumoV) * a.v + a.kz) * dt;
     const k = Math.exp(-4 * dt); a.kx *= k; a.kz *= k;
     const n = mundo.resolver(a, a.modo === 'bike' ? 0.6 : 0.5);
     if (n) {
       const imp = -(sin(a.rumoV) * n.x + cos(a.rumoV) * n.z) * a.v;
       if (a.modo === 'bike' && imp > 7.5 && a.cdBatida <= 0) {
-        a.cdBatida = 0.9; a.v *= 0.25; a.embalo = 0; emite('bateu', { a, imp });
+        a.cdBatida = 0.9; a.v *= 0.25; a.embalo = a.giro = a.mini = 0; emite('bateu', { a, imp });
         if (a.pedido) estraga(a.pedido, Math.round(imp * 1.3), 'batida');
       } else if (imp > 0) a.v = max(0, a.v - imp * min(1, 6 * dt));
     }
@@ -420,7 +435,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
 
   // ---------- passo ----------
   J.passo = dt => {
-    J.t += dt; festaPasso(dt);
+    J.t += dt; J.hora = (J.hora + dt / CFG.segPorHora) % 24; festaPasso(dt);
     for (const g of J.guardas) {
       for (const k of ['caido', 'lento', 'imune', 'cdBatida']) if (g[k] > 0) g[k] -= dt;
       if (g.monta > 0) { g.monta -= dt; if (g.monta <= 0) { g.monta = 0; g.modo = 'bike'; } } else if (g.modo === 'pe' && g.caido <= 0) alternaBike(g);
@@ -428,7 +443,7 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     }
     for (const z of J.pizz) pizzariaPasso(z, dt);
     for (const a of J.atores) {
-      for (const k of ['caido', 'lento', 'imune', 'cdChute', 'cdRoubo', 'cdPau', 'cdBatida', 'tEstrago', 'tTurbo', 'protPizza']) if (a[k] > 0) a[k] -= dt;
+      for (const k of ['caido', 'lento', 'imune', 'cdChute', 'cdRoubo', 'cdPau', 'cdBatida', 'tEstrago', 'tTurbo', 'mini', 'protPizza']) if (a[k] > 0) a[k] -= dt;
       for (const k in a.anim) if (k !== 'lado' && a.anim[k] > 0) a.anim[k] -= dt;
       if (a.tTurbo <= 0) a.turbo = min(1, a.turbo + dt / CFG.turboRecarga);
       if (a.tEstrago <= 0) a.estrago = 0;

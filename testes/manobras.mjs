@@ -16,4 +16,16 @@ const curva = drift => { const J = novo(), e = J.eu; Object.assign(e, { x: rua.x
   const foge = usa => { const J = novo(), e = J.eu, b = J.atores[1]; Object.assign(e, { x: rua.x, z: rua.z - 40, v: 0, pizzas: 4, turbo: 1 }); Object.assign(b, { x: rua.x + 1.2, z: rua.z - 40, v: 5, turbo: 0 }); for (let k = 0; k < 240; k++) { Object.assign(e.input, { mx: 0, mz: 1 }); if (usa && k === 6) e.input.pula = true; if (usa && k === 8) e.input.turbo = true; const d = Math.hypot(e.x - b.x, e.z - b.z) || 1; Object.assign(b.input, { mx: (e.x - b.x) / d, mz: (e.z - b.z) / d, corre: true }); if (k === 20 || k === 60 || k === 110) b.input.chuta = true; J.passo(1 / 60); } return e.stats.tombos; };
   ok('cercado e sem reagir, cai', foge(false) === 1); ok('cercado, pulo + turbo escapa', foge(true) === 0);
 }
+{ // drift carrega impulso, estilo kart
+  const J = novo(), e = J.eu; Object.assign(e, { x: rua.x, z: rua.z - 20, v: 13, turbo: 0 }); const ev = []; const solta = t => { Object.assign(e, { x: J.mundo.campo.x, z: J.mundo.campo.z, rumo: 0, rumoV: 0, v: 12, mini: 0, embalo: 0, lento: 0 }); let pico = 0; anda(J, t + .5, k => { const g = k / 60 < t; const r = e.rumo + (g ? 1.2 : 0); Object.assign(e.input, { mx: Math.sin(r), mz: Math.cos(r), drift: g }); if (!g) pico = Math.max(pico, e.v); for (const q of J.eventos) if (q.tipo === 'impulso') ev.push(q.n); J.eventos.length = 0; }); return pico; };
+  const p = [.2, .5, 1, 1.7].map(solta); console.log('pico depois de soltar o drift: ' + p.map(v => v.toFixed(1)).join(', ') + ' m/s; níveis ' + ev.join(', ')); ok('drift curto não dá impulso, e quanto mais longo maior o nível', ev.join() === '1,2,3' && p[1] > p[0] + 2);
+}
+{ // fornada e pilha
+  const J = novo(), e = J.eu; J.festa.t = 0; J.passo(1 / 60); J.festa.t = 0; J.passo(1 / 60); const vai = z => { Object.assign(e, { x: z.p.coleta.x, z: z.p.coleta.z }); anda(J, .3); };
+  vai(J.pizz[0]); vai(J.pizz[0]); ok('uma pizzaria dá 10 e só depois renova', e.pizzas === 10); J.pizz.slice(1).forEach(vai); ok('as cinco enchem a pilha até 50', e.pizzas === 50);
+}
+{ // destino do bolo muda quando junta gente
+  const J = criarJogo(criarMundo()); J.guardas.length = 0; J.atores.splice(6); J.atores.forEach(a => a.bot = null); J.festa.tipo = 'bolo'; J.festa.t = 0; J.passo(1 / 60); J.festa.t = 0; J.passo(1 / 60); const de = J.festa.local;
+  J.atores.slice(1).forEach((a, i) => Object.assign(a, { x: de.x - 4 + i * 2, z: de.z + 9 })); Object.assign(J.eu, { x: de.x, z: de.z - 12 }); J.bolo.x = J.eu.x; J.bolo.z = J.eu.z; J.bolo.dono = J.eu; J.eu.bolo = true; anda(J, 2.2); ok(`com gente em volta, a entrega saiu de ${de.nome} para ${J.festa.local.nome}`, de !== J.festa.local); const l = J.festa.local; Object.assign(J.eu, { x: l.x, z: l.z }); anda(J, 3); ok('sem gente, entrega normal', !J.bolo && J.eu.dinheiro > 0);
+}
 process.exit(ruim ? 1 : 0);

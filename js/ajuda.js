@@ -4,7 +4,7 @@ import { CFG, dif, dist } from './regras.js';
 const { atan2, sin, cos, abs, hypot, min, max } = Math;
 
 export function criarAjuda(J) {
-  const eu = J.eu, A = { alvo: null, puxa: 0, espera: 0, golpe: 'chute', marcado: null, ima: 0.6 };
+  const eu = J.eu, A = { alvo: null, puxa: 0, espera: 0, golpe: 'chute', marcado: null, ima: 0.6, mirando: false };
   const alcance = () => eu.modo === 'pe' ? CFG.chuteAPe : CFG.chuteBike;
   const para = b => atan2(b.x - eu.x, b.z - eu.z);
   const adianta = (b, vel) => { const t = min(1, dist(eu, b) / vel); return atan2(b.x + b.vx * t - eu.x, b.z + b.vz * t - eu.z); };
@@ -33,7 +33,8 @@ export function criarAjuda(J) {
   A.passo = (dt, yaw, toque) => {
     const i = eu.input, b = A.alvo = eu.caido > 0 ? null : escolhe(yaw), d = b ? dist(eu, b) : 99;
     if (A.marcado && (!J.pedidos.includes(A.marcado) || A.marcado.dono === eu)) A.marcado = null;
-    A.golpe = b && d > 5 && d < 21 && eu.paus > 0 && b.imune <= 0 && J.mundo.livre(eu.x, eu.z, b.x, b.z, 0.15) ? 'pau' : 'chute';
+    // no toque um botão decide sozinho; no mouse, o botão direito mira e o esquerdo arremessa
+    A.golpe = !toque ? (A.mirando ? 'pau' : 'chute') : b && d > 5 && d < 21 && eu.paus > 0 && b.imune <= 0 && J.mundo.livre(eu.x, eu.z, b.x, b.z, 0.15) ? 'pau' : 'chute';
     if (A.espera > 0) { A.espera -= dt; if (b && d <= alcance()) { i.chuta = true; A.espera = 0; } }
 
     // encostou correndo em quem tem pedido: puxa
