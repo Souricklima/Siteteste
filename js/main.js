@@ -20,7 +20,7 @@ const V = criarCena($('#tela'), J), C = V.C;
 let jogando = false, pausado = false, painel = null;
 
 // ---------------- controles ----------------
-const tecla = new Set(), ACOES = { KeyR: 'rouba', Space: 'ataca', KeyQ: 'lanca', KeyT: 'linha', KeyF: 'bike' };
+const tecla = new Set(), ACOES = { ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'ataca', KeyQ: 'lanca', KeyT: 'linha', KeyF: 'bike' };
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, olho = { id: null, x: 0, y: 0, t: -9 };
 let agora = 0;
 const age = a => { if (!jogando || painel) return; if (a === 'ataca') return ajuda.ataca(); eu.input[a] = true; if (a === 'lanca') eu.input.mira = C.yaw; };
@@ -89,8 +89,7 @@ function leControles(dt) {
   const k = c => tecla.has(c); let x = stick.x, y = -stick.y;
   if (!painel) { x += (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')); y += (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')); } else x = y = 0;
   const m = hypot(x, y); if (m > 1) { x /= m; y /= m; }
-  const s = sin(C.yaw), c = cos(C.yaw), i = eu.input; i.mx = s * y - c * x; i.mz = c * y + s * x; i.corre = k('ShiftLeft') || k('ShiftRight');
-  ajuda.passo(dt, C.yaw, toque);
+  const s = sin(C.yaw), c = cos(C.yaw), i = eu.input; i.mx = s * y - c * x; i.mz = c * y + s * x; ajuda.passo(dt, C.yaw);
   // câmera acompanha a bike quando ninguém está mexendo nela
   if (eu.v > 2 && agora - olho.t > (preso() ? 1.6 : .9) && y > -.4) { const b = ajuda.alvo, foco = b?.pedido && !eu.pedido ? atan2(b.x - eu.x, b.z - eu.z) : eu.rumo; let d = (foco - C.yaw) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; const f = min(1, eu.v / 10) * (eu.modo === 'bike' ? 2.4 : 1.3); C.yaw += d * (1 - Math.exp(-f * dt)); C.pitch += (.27 - C.pitch) * (1 - Math.exp(-1.2 * dt)); }
 }
@@ -112,6 +111,7 @@ function eventos() {
       case 'roubou': if (m) { toca.rouba(); vibra(40); C.tremor = .25; avisa(`Roubou de ${e.de.nome}! Leve para ${e.o.casa.nome}`, 'ouro'); } else if (e.de === eu) { toca.ruim(); vibra(120); avisa(`${e.a.nome} puxou seu pedido!`, 'ruim'); } if (d < 60) V.estouro(e.a.x, 1.4, e.a.z, ['#ffffff', '#ffc93c'], 8, 3); break;
       case 'vazio': if (m) avisa('Encoste em quem tem pedido'); break;
       case 'parado': if (m) avisa('Passe correndo para roubar'); break;
+      case 'turbo': if (m) { toca.turbo(); vibra(30); C.tremor = .3; } break;
       case 'chute': if (d < 30) toca.chute(); break;
       case 'acertou': { const q = hypot(e.alvo.x - eu.x, e.alvo.z - eu.z); if (q < 60) { toca.pancada(); V.estouro(e.alvo.x, 1, e.alvo.z, ['#e5352b', '#ffc93c', '#fff8ea'], 16, 6); } if (e.alvo === eu) { C.tremor = 1; vibra(200); avisa(`${e.quem.nome} ${LINHAS[e.tipo]}!`, 'ruim'); } else if (e.quem === eu) { C.tremor = .4; vibra(50); avisa(e.tipo === 'linha' ? `${e.alvo.nome} caiu na sua linha!` : `Derrubou ${e.alvo.nome}!`, 'bom'); } break; }
       case 'bravo': if (e.quem === eu || e.alvo === eu || e.o.dono === eu) { toca.ruim(); avisa(`${e.o.casa.nome} viu a briga e fechou a porta`, 'ruim'); } break;
@@ -168,6 +168,7 @@ function hud() {
   const c = J.contexto(eu), B = $('#contexto'); B.hidden = !c || !!painel; if (c) { B.className = c.tipo === 'nada' ? 'nada' : ''; muda(B, (c.tipo === 'nada' ? '' : '<kbd>E</kbd> ') + c.txt); }
   const bt = a => document.querySelector(`#acoes [data-a=${a}]`), pau = ajuda.golpe === 'pau';
   bt('ataca').style.setProperty('--cd', max(0, pau ? eu.cdPau / .8 : eu.cdChute / CFG.esperaChute)); bt('ataca').className = pau ? 'pau' : ''; $('#tAtaca').textContent = pau ? 'Jogar pau' : 'Chutar'; $('#nPau').textContent = eu.paus; $('#nPau').hidden = !eu.paus;
+  bt('turbo').style.setProperty('--cd', eu.tTurbo > 0 ? 0 : 1 - eu.turbo); bt('turbo').className = eu.modo !== 'bike' || eu.lento > 0 ? 'fora' : eu.turbo >= 1 ? 'cheio' : '';
   bt('linha').className = !eu.linhas ? 'fora' : J.novoBeco(eu) ? 'pronto' : ''; $('#tBike').textContent = eu.modo === 'bike' ? 'A pé' : 'Bike';
   $('#folego').firstChild.style.transform = `scaleX(${eu.folego})`; $('#folego').className = eu.cansado ? 'cansado' : '';
 }
@@ -196,14 +197,14 @@ function fecha() { painel = null; pausado = false; $('#painel').hidden = true; d
 $('#fechar').onclick = fecha; $('#painel').addEventListener('pointerdown', e => { if (e.target.id === 'painel') fecha(); });
 function relatorio() {
   const s = eu.stats, T = J.totais, t = s.tTotal || 1, n = s.proprias + s.roubadas, p = v => Math.round(100 * v / t) + '%';
-  return { 'Você': [['Tempo de jogo', `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`], ['Entregas da sua senha', s.proprias], ['Entregas de pedido tomado', s.roubadas], ['Gorjeta média', n ? reais(s.ganho / n) : '–'], ['Golpes certos', s.tentou ? `${s.derrubou} de ${s.tentou}` : '–'], ['Pedidos puxados', s.roubos], ['Vezes que caiu', s.tombos], ['Tempo com pedido na mão', p(s.tCarga)], ['Tempo esperando senha', p(s.tEspera)], ['Tempo livre ou caçando', p(t - s.tCarga - s.tEspera)]],
+  return { 'Você': [['Tempo de jogo', `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`], ['Entregas da sua senha', s.proprias], ['Entregas de pedido tomado', s.roubadas], ['Gorjeta média', n ? reais(s.ganho / n) : '–'], ['Golpes certos', s.tentou ? `${s.derrubou} de ${s.tentou}` : '–'], ['Pedidos puxados', s.roubos], ['Vezes que caiu', s.tombos], ['Turbos usados', s.turbos], ['Tempo com pedido na mão', p(s.tCarga)], ['Tempo esperando senha', p(s.tEspera)], ['Tempo livre ou caçando', p(t - s.tCarga - s.tEspera)]],
     'Bairro': [['Pedidos emitidos', T.pedidos], ['Entregues', T.entregas], ['Entregues por quem não retirou', T.roubadas], ['Cancelados por bagunça', T.cancelados], ['Destruídos', T.destruidos], ['Puxões / chutes / paus / linhas', `${T.roubos} / ${T.chutes} / ${T.paus} / ${T.linhas}`]] };
 }
 function menu(P) {
-  const r = relatorio(), aj = [['maxPedidos', 'Pedidos ao mesmo tempo', 1, 8, 1, v => v], ['agressao', 'Agressividade dos bots', 0, 2.5, .1, v => Math.round(v * 100) + '%'], ['pesoCarga', 'Velocidade de quem carrega', .6, 1.1, .02, v => Math.round(v * 100) + '%']];
-  P.innerHTML = `<h2>Pausa</h2><p>Protótipo para validar o loop. Os números abaixo contam só esta sessão.</p><div class="duas">${Object.entries(r).map(([t, l]) => `<div><h3>${t}</h3><dl>${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`).join('')}</div><div class="duas"><div><h3>Ajustes de teste</h3>${aj.map(([k, t, a, b, s, f]) => `<label>${t}<output>${f(CFG[k])}</output><input type="range" id="aj-${k}" min="${a}" max="${b}" step="${s}" value="${CFG[k]}"></label>`).join('')}</div><div><h3>Como funciona</h3><dl class="pcs"><dt>Roubar</dt><dd>encoste correndo, é automático</dd><dt>Atacar</dt><dd>perto chuta, longe joga o pau</dd><dt>Linha</dt><dd>solta atrás de você no beco</dd><dt>A pé</dt><dd>chuta mais longe e vê linhas</dd><dt>Círculo amarelo</dt><dd>o morador vê brigas</dd><dt>Círculo verde</dt><dd>entrega garantida</dd></dl></div></div><div class="linhaBot"><button class="bot" id="copiar">Copiar relatório</button><button class="bot leve" id="som">${som.mudo ? 'Ligar som' : 'Desligar som'}</button><button class="bot leve" id="zerar">Zerar progresso</button></div>`;
+  const r = relatorio(), aj = [['maxPedidos', 'Pedidos ao mesmo tempo', 1, 8, 1, v => v], ['agressao', 'Agressividade dos bots', 0, 2.5, .1, v => Math.round(v * 100) + '%'], ['turboRecarga', 'Recarga do turbo', 2, 16, 1, v => v + ' s'], ['pesoCarga', 'Velocidade de quem carrega', .6, 1.1, .02, v => Math.round(v * 100) + '%']];
+  P.innerHTML = `<h2>Pausa</h2><p>Protótipo para validar o loop. Os números abaixo contam só esta sessão.</p><div class="duas">${Object.entries(r).map(([t, l]) => `<div><h3>${t}</h3><dl>${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`).join('')}</div><div class="duas"><div><h3>Ajustes de teste</h3>${aj.map(([k, t, a, b, s, f]) => `<label>${t}<output>${f(CFG[k])}</output><input type="range" id="aj-${k}" min="${a}" max="${b}" step="${s}" value="${CFG[k]}"></label>`).join('')}</div><div><h3>Como funciona</h3><dl class="pcs"><dt>Roubar</dt><dd>encoste correndo, é automático</dd><dt>Atacar</dt><dd>perto chuta, longe joga o pau</dd><dt>Turbo</dt><dd>pegar pedido recarrega na hora</dd><dt>Linha</dt><dd>solta atrás de você no beco</dd><dt>A pé</dt><dd>chuta mais longe e vê linhas</dd><dt>Círculo amarelo</dt><dd>o morador vê brigas</dd><dt>Círculo verde</dt><dd>entrega garantida</dd></dl></div></div><div class="linhaBot"><button class="bot" id="copiar">Copiar relatório</button><button class="bot leve" id="som">${som.mudo ? 'Ligar som' : 'Desligar som'}</button><button class="bot leve" id="zerar">Zerar progresso</button></div>`;
   aj.forEach(([k, , , , , f]) => { const i = $('#aj-' + k); i.oninput = () => { CFG[k] = +i.value; i.previousElementSibling.textContent = f(CFG[k]); }; });
-  $('#copiar').onclick = async e => { const b = e.currentTarget, t = Object.entries(relatorio()).map(([t, l]) => t + '\n' + l.map(x => '  ' + x.join(': ')).join('\n')).join('\n') + `\nAjustes: pedidos ${CFG.maxPedidos}, agressividade ${CFG.agressao}, carga ${CFG.pesoCarga}`; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { b.textContent = 'Não deu para copiar aqui'; } };
+  $('#copiar').onclick = async e => { const b = e.currentTarget, t = Object.entries(relatorio()).map(([t, l]) => t + '\n' + l.map(x => '  ' + x.join(': ')).join('\n')).join('\n') + `\nAjustes: pedidos ${CFG.maxPedidos}, agressividade ${CFG.agressao}, carga ${CFG.pesoCarga}, turbo ${CFG.turboRecarga}s`; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { b.textContent = 'Não deu para copiar aqui'; } };
   $('#som').onclick = e => { ligar(); som.mudo = !som.mudo; e.currentTarget.textContent = som.mudo ? 'Ligar som' : 'Desligar som'; };
   let certeza = false; $('#zerar').onclick = e => { if (!certeza) { certeza = true; e.currentTarget.textContent = 'Toque de novo para zerar tudo'; return; } Object.assign(eu, { dinheiro: 0, veic: 0, casa: false, maxLinhas: 1, linhas: min(1, eu.linhas) }); J.pizz.forEach(z => { if (z.dono === eu) z.dono = null; }); salva(); fecha(); };
 }

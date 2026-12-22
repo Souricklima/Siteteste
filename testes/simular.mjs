@@ -1,4 +1,4 @@
-// Roda o bairro sem tela e mostra como o loop se comporta.  Uso: node testes/simular.mjs [minutos] [semente] [papel do jogador: honesto|ladrao|emboscador]
+// Roda o bairro sem tela e mostra como o loop se comporta.  Uso: node testes/simular.mjs [minutos] [semente] [papel do jogador: honesto|ladrao|emboscador] [semturbo]
 import { criarMundo, sorteador } from '../js/mundo.js';
 import { criarJogo } from '../js/regras.js';
 const MIN = +process.argv[2] || 20, s = +process.argv[3] || 1;
@@ -8,6 +8,7 @@ const MIN = +process.argv[2] || 20, s = +process.argv[3] || 1;
   const ev = {}, esperas = [], vidas = []; const sen = new Map(); let travado = 0; const est = {}; let dur = [], ini = new Map();
   const linhasArm = () => ev.armou || 0;
   for (let k = 0; k < MIN * 3600; k++) {
+    if (process.argv[5]) J.eu.turbo = 0;
     J.passo(1 / 60);
     for (const e of J.eventos) {
       ev[e.tipo] = (ev[e.tipo] || 0) + 1;

@@ -239,6 +239,7 @@ export function criarCena(canvas, J) {
       if (a.anim.roubo > 0) { f.bE.rotation.z = 1.4; f.bD.rotation.z = -1.4; } if (a.anim.pau > 0) f.bD.rotation.x = -3 + (0.35 - a.anim.pau) * 6;
       f.bE.visible = a.estrago < 2; f.bD.visible = a.estrago < 3; f.roupa.color.copy(f.corBase); if (a.estrago) f.roupa.color.lerp(cc.set(0x7a3020), .2 + a.estrago * .15);
       c.visible = !(a.imune > 0 && a.caido <= 0 && Math.floor(t * 9) % 2 && a.modo === 'pe'); f.bolsa.visible = f.tampa.visible = !!a.pedido; if (a.pedido) f.bolsa.material.color.set(a.pedido.prato.cor);
+      if (a.tTurbo > 0 && dt && Math.random() < dt * 45) estouro(a.x - sin(a.rumo) * .9, .35, a.z - cos(a.rumo) * .9, [Math.random() < .5 ? '#ffffff' : '#5fd0ff'], 1, 2);
       const b = f.bike; if (bike) { b.position.set(a.x, 0, a.z); b.rotation.set(0, f.r, 0); b.rotateZ(f.inc); } else { b.position.set(a.bike.x, .1, a.bike.z); b.rotation.set(0, a.bike.rumo, 0); b.rotateZ(1.35); } b.rodas.forEach(r => { if (!VEICULOS[a.veic].motor) r.rotation.x += a.v * dt * 2.4; });
       if (f.nome) { f.nome.visible = dc < 30 && !C.titulo; f.nome.position.set(a.x, a.pedido ? 2.75 : 2.9, a.z); }
       const m = f.balao, mostra = a.pedido && a !== e && dc < 120 && !C.titulo; m.visible = !!mostra; if (mostra) { pintaBalao(m, a.pedido); const k = max(1, dc / 18); m.scale.set(1.5 * k, 1.9 * k, 1); m.position.set(a.x, 3.1 + .95 * k, a.z); }

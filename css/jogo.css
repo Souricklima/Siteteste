@@ -71,6 +71,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #acoes [data-a=ataca]{min-width:170px;background:var(--molho);color:#fff;box-shadow:0 3px 0 #9c1c15}
 #acoes [data-a=ataca].pau{background:var(--queijo);color:var(--ink);box-shadow:0 3px 0 #b98a14}
 #acoes [data-a=ataca]::before{background:rgba(42,32,48,.45)}
+#acoes [data-a=turbo].cheio{background:#1c62c9;color:#fff;box-shadow:0 3px 0 #123f85}
 #base{display:none}
 #acoes button:active{transform:translateY(2px)}
 #acoes .fora{opacity:.55}
@@ -121,11 +122,12 @@ input[type=range]{width:100%;height:32px;accent-color:var(--molho);display:block
   #acoes button{position:absolute;min-width:0;padding:0;border-radius:50%;pointer-events:auto}
   #acoes [data-a=ataca]{right:0;bottom:0;width:124px;height:124px;min-width:0}#acoes [data-a=ataca] b{font-size:25px}
   #acoes [data-a=ataca] i{right:50px;top:16px}
-  #acoes [data-a=linha]{right:134px;bottom:8px;width:84px;height:84px}#acoes [data-a=linha] b{font-size:19px}
+  #acoes [data-a=linha]{right:124px;bottom:106px;width:76px;height:76px}#acoes [data-a=linha] b{font-size:18px}
+  #acoes [data-a=turbo]{right:134px;bottom:4px;width:94px;height:94px}#acoes [data-a=turbo] b{font-size:22px}
   #acoes [data-a=linha]:not(.pronto){display:none}
   #acoes [data-a=bike]{right:4px;bottom:138px;width:58px;height:58px;opacity:.85}#acoes [data-a=bike] b{font-size:14px}
   #contexto{bottom:calc(228px + var(--sb))}
-  #base{display:block;position:absolute;left:calc(28px + var(--sl));bottom:calc(40px + var(--sb));width:124px;height:124px;border-radius:50%;border:4px solid rgba(255,255,255,.5)}
+  #base{display:block;position:absolute;left:calc(16px + var(--sl));bottom:calc(40px + var(--sb));width:124px;height:124px;border-radius:50%;border:4px solid rgba(255,255,255,.5)}
   #folego{bottom:calc(8px + var(--sb));left:calc(20px + var(--sl));transform:none;width:120px}
   #mapa{width:120px;height:120px}
 }
@@ -143,5 +145,6 @@ input[type=range]{width:100%;height:32px;accent-color:var(--molho);display:block
   #avisos{top:35%}
 }
 @media(max-width:560px) and (pointer:fine){#acoes button{min-width:62px;padding:6px 4px}#acoes b{font-size:15px}}
+@media(max-width:380px) and (pointer:coarse){#base{width:100px;height:100px;left:10px}#acoes [data-a=turbo]{width:84px;height:84px}}
 @media(max-height:480px){h1{font-size:44px}#titulo{gap:9px;padding-bottom:16px}#titulo p{font-size:15px}#jogar{min-height:50px;font-size:24px}.pedido:not(.bravo) small{display:none}}
 @media(prefers-reduced-motion:reduce){.senha.vez,#grana.pulo{animation:none}}

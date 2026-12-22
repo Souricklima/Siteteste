@@ -30,7 +30,7 @@ export function criarAjuda(J) {
     else eu.input.chuta = true;
   };
 
-  A.passo = (dt, yaw, toque) => {
+  A.passo = (dt, yaw) => {
     const i = eu.input, b = A.alvo = eu.caido > 0 ? null : escolhe(yaw), d = b ? dist(eu, b) : 99;
     if (A.marcado && (!J.pedidos.includes(A.marcado) || A.marcado.dono === eu)) A.marcado = null;
     A.golpe = b && d > 5 && d < 21 && eu.paus > 0 && b.imune <= 0 && J.mundo.livre(eu.x, eu.z, b.x, b.z, 0.15) ? 'pau' : 'chute';
@@ -47,8 +47,8 @@ export function criarAjuda(J) {
       const q = atan2(i.mx, i.mz), e = dif(adianta(b, 13), q);
       if (abs(e) < 0.9) { const n = q + e * A.ima; i.mx = sin(n) * mag; i.mz = cos(n) * mag; }
     }
-    // no toque, corre sozinho quando vale a pena e poupa fôlego no resto do tempo
-    if (toque) i.corre = mag > 0.85 && ((o && !eu.pedido) || (!!eu.pedido && J.atores.some(x => x !== eu && x.caido <= 0 && !x.pedido && dist(eu, x) < 11)) || (eu.senha && eu.senha.z.chamada?.a === eu && !eu.pedido));
+    // corre sozinho quando vale a pena e poupa fôlego no resto do tempo
+    i.corre = mag > 0.85 && ((o && !eu.pedido) || (!!eu.pedido && J.atores.some(x => x !== eu && x.caido <= 0 && !x.pedido && dist(eu, x) < 11)) || (eu.senha && eu.senha.z.chamada?.a === eu && !eu.pedido));
   };
   return A;
 }

@@ -31,6 +31,7 @@ function golpes(J, a, alvo, o) {
     if (x < pRoubo && o.protegido <= 0) a.input.rouba = true; else if (x < pRoubo + pChute && alvo.imune <= 0) a.input.chuta = true;
   } else {
     b.perto = 0;
+    if (a.turbo >= 1 && d > 5 && d < 15 && ang < 0.35 && r() < 0.1 * f && J.mundo.livre(a.x, a.z, alvo.x, alvo.z)) a.input.turbo = true;
     if (a.paus && d > 5 && d < 15 && ang < 0.4 && alvo.imune <= 0 && r() < 0.14 * f && J.mundo.livre(a.x, a.z, alvo.x, alvo.z, 0.2)) { a.input.lanca = true; a.input.mira = a.rumo; }
   }
 }
@@ -43,6 +44,7 @@ export function pensar(J, a, dt) {
     if (b.est !== 'entrega') muda(b, 'entrega');
     irPara(J, a, a.pedido.casa.no, 'casa' + a.pedido.id);
     if (b.fuga && a.linhas && r() < 0.12 && M.beco(a.x, a.z)) a.input.linha = true; // fecha o beco atrás de si
+    if (a.turbo >= 1 && r() < 0.25 && J.atores.some(x => x !== a && x.caido <= 0 && !x.pedido && dist(a, x) < 5.5)) a.input.turbo = true;
     b.fuga = J.atores.some(x => x !== a && x.caido <= 0 && dist(a, x) < 6);
     return;
   }
