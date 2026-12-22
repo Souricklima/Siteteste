@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Food Delivery Rush</title>
-<meta name="claude:search" content="Protótipo jogável de Food Delivery Rush, um jogo 3D em terceira pessoa num bairro de blocos. A pessoa pega senha na pizzaria, entrega pedidos de bicicleta, rouba pedidos de bots com puxão, chute, pau ou linha no beco, e junta gorjeta para comprar veículos, casa e pizzaria. Funciona no celular e no computador. Jogo de entrega, mundo aberto, low poly.">
+<meta name="claude:search" content="Protótipo jogável de Food Delivery Rush, um jogo 3D em terceira pessoa num bairro de blocos. A pessoa pega senha na pizzaria, entrega pedidos de bicicleta, rouba pedidos de bots com puxão, chute, pau ou linha no beco, faz turbo, pulo, empinada e drift, disputa eventos como a Hora da Pizza e o bolo da mansão, foge do guarda e junta gorjeta para comprar veículos, casa e pizzaria. Funciona no celular e no computador. Jogo de entrega, mundo aberto, low poly.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <link rel="stylesheet" href="css/jogo.css">
@@ -13,7 +13,7 @@
 
 <div id="hud">
   <button id="mapa" aria-label="Abrir mapa"><canvas id="mini" width="320" height="320"></canvas></button>
-  <div id="topo"><span id="grana">R$ 0</span><button id="app" aria-expanded="false">App</button><button id="menu">Menu</button></div>
+  <div id="topo"><span id="grana">R$ 0</span><button id="app" aria-expanded="false">App <kbd>C</kbd></button><button id="menu">Menu</button></div>
   <div id="cartao"></div>
   <div id="avisos" aria-live="polite"></div>
   <div id="setas"></div>
@@ -22,6 +22,8 @@
   <div id="acoes">
     <button data-a="ataca"><b id="tAtaca">Chutar</b><i id="nPau">1</i><kbd>Espaço</kbd></button>
     <button data-a="turbo"><b>Turbo</b><kbd>Shift</kbd></button>
+    <button data-a="pulo"><b id="tPulo">Pulo</b><kbd>R</kbd></button>
+    <button data-a="drift"><b>Drift</b><kbd>V</kbd></button>
     <button data-a="linha"><b>Linha</b><kbd>T</kbd></button>
     <button data-a="bike"><b id="tBike">A pé</b><kbd>F</kbd></button>
   </div>
@@ -33,8 +35,8 @@
   <h1>Food<br>Delivery<br>Rush</h1>
   <p>Peça uma senha no app e entregue. Ou encoste correndo em quem saiu com pedido e tome dele.</p>
   <button id="jogar" disabled>Montando o bairro…</button>
-  <p class="dica pc"><b>WASD</b> pedala, <b>Shift</b> dá turbo, <b>mouse</b> olha, <b>Espaço</b> ou clique ataca, <b>C</b> abre o app.</p>
-  <p class="dica cel">Polegar esquerdo pedala, botão grande ataca e o Turbo salva na fuga. A mira é automática.</p>
+  <p class="dica pc"><b>WASD</b> pedala, <b>Shift</b> dá turbo, <b>mouse</b> olha, <b>Espaço</b> ou clique ataca, <b>R</b> pula (segure para empinar), <b>V</b> derrapa, <b>C</b> abre o app.</p>
+  <p class="dica cel">Polegar esquerdo pedala, botão grande ataca. Toque no Pulo para pular, segure para empinar. Vire forte para derrapar.</p>
 </main>
 
 <div id="painel" hidden><section role="dialog" aria-modal="true"><button id="fechar">Fechar</button><div id="corpo"></div></section></div>

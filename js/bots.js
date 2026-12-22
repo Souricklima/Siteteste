@@ -36,6 +36,54 @@ function golpes(J, a, alvo, o) {
   }
 }
 
+const LONGE = { porta: { x: 1e6, z: 1e6 } };
+// Hora da Pizza: junta pilha, cata do chão, ataca quem tem pilha grande e corre para a festa.
+function pensarFesta(J, a) {
+  const F = J.festa, b = a.bot, r = J.rnd, M = J.mundo;
+  if (!a.pizzas) { b.levando = false; b.meta = 3 + Math.floor(r() * (b.papel === 'honesto' ? 8 : 13)); }
+  if (a.pizzas >= b.meta || (a.pizzas && F.t < dist(a, F.local) / 7 + 6)) b.levando = true;
+  if (b.levando) {
+    b.est = 'leva'; irPara(J, a, F.local.no, 'festa'); b.fuga = J.atores.some(x => x !== a && x.caido <= 0 && dist(a, x) < 6);
+    if (a.turbo >= 1 && b.fuga && a.pizzas > 3 && r() < 0.15 && !J.naFesta(a)) a.input.turbo = true; return;
+  }
+  const c = J.chao.filter(c => dist(a, c) < 24).sort((p, q) => dist(a, p) - dist(a, q))[0];
+  if (c) { b.est = 'cata'; irAte(J, a, c, 'cata' + Math.floor(J.t / 0.4)); return; }
+  const vale = t => t && t.pizzas >= 4 && t !== a && !J.naFesta(t) && dist(a, t) < 60;
+  if (!vale(b.presa)) { b.presa = null; if (r() < (b.papel === 'honesto' ? 0.02 : 0.25)) b.presa = J.atores.filter(t => vale(t) && J.atores.filter(x => x.bot?.presa === t).length < (t === J.eu ? 2 : 3)).sort((p, q) => dist(a, p) - p.pizzas * 3 - dist(a, q) + q.pizzas * 3)[0] || null; }
+  if (b.presa) {
+    const t = b.presa, k = min(1.1, dist(a, t) / 14), p = { x: t.x + t.vx * k, z: t.z + t.vz * k }; b.est = 'caca';
+    irAte(J, a, M.livre(t.x, t.z, p.x, p.z) ? p : { x: t.x, z: t.z }, 'c' + Math.floor(J.t / 0.4)); b.tRota = 0.4; golpes(J, a, t, { protegido: t.protPizza, casa: LONGE }); return;
+  }
+  const z = [...J.pizz].sort((p, q) => dist(a, p.p.balcao) - p.estoque * 6 - dist(a, q.p.balcao) + q.estoque * 6)[0];
+  if (a.pizzas > 2 && dist(a, z.p.balcao) > 30) { b.levando = true; return; }
+  if (b.est !== 'junta' || !b.z || (b.z.estoque < 1 && dist(a, b.z.p.balcao) < 4)) { b.est = 'junta'; b.z = z; }
+  irPara(J, a, b.z.p.no, 'junta' + b.z.id);
+}
+
+// Pedido especial: vai atrás do bolo; com ele na mão, segue para a mansão.
+function pensarBolo(J, a) {
+  const b = a.bot, B = J.bolo, M = J.mundo, r = J.rnd;
+  if (a.bolo) { b.est = 'bolo'; if (dist(a, M.mansao) > 2) irPara(J, a, M.mansao.no, 'mansao'); else b.rota = []; if (a.linhas && r() < 0.1 && J.novoBeco(a) && J.atores.some(x => x !== a && dist(a, x) < 12)) a.input.linha = true; return; }
+  const t = B.dono; if (!t) { b.est = 'bolo'; irAte(J, a, B, 'bolo' + Math.floor(J.t / 0.9)); return; }
+  if (J.atores.filter(x => x.bot?.querBolo && x !== a && dist(x, t) < dist(a, t)).length > 2) { b.est = 'bolo'; if (dist(a, t) > 22) irAte(J, a, t, 'cerca' + Math.floor(J.t / 0.9)); else b.rota = []; return; } // não vai todo mundo de uma vez
+  const k = min(1.1, dist(a, t) / 14), p = { x: t.x + t.vx * k, z: t.z + t.vz * k }; b.est = 'caca'; irAte(J, a, M.livre(t.x, t.z, p.x, p.z) ? p : { x: t.x, z: t.z }, 'c' + Math.floor(J.t / 0.4)); b.tRota = 0.4; golpes(J, a, t, { protegido: B.prot, casa: LONGE });
+}
+
+// Guarda: ronda as ruas; quando alguém agride à toa, vai atrás até multar ou perder de vista.
+export function pensarGuarda(J, g, dt) {
+  const b = g.bot, M = J.mundo, r = J.rnd; b.tRota = (b.tRota || 0) - dt; if (g.caido > 0) return;
+  if (J.rolando()) { b.est = 'folga'; b.alvo = null; if (dist(g, J.festa.local) > 4) irPara(J, g, J.festa.local.no, 'folga'); else b.rota = []; return; }
+  const t = b.alvo;
+  if (t) {
+    const d = dist(g, t), ve = d < 26 && M.livre(g.x, g.z, t.x, t.z, 0.1); if (!ve) b.pega -= dt;
+    if (!t.ficha || b.pega <= 0) { b.alvo = null; b.est = 'ronda'; b.rota = []; return; }
+    if (d < 2.4 && t.caido <= 0) { b.est = 'ronda'; b.rota = []; J.multar(g, t); return; }
+    const k = min(1, d / 14), p = { x: t.x + t.vx * k, z: t.z + t.vz * k }; b.est = 'caca'; irAte(J, g, M.livre(t.x, t.z, p.x, p.z) ? p : { x: t.x, z: t.z }, 'g' + Math.floor(J.t / 0.4)); b.tRota = 0.4; return;
+  }
+  b.est = 'ronda';
+  if (!b.rota.length) { const c = M.nos.filter(n => n.tipo === 'cruz' || n.tipo === 'meio' || (n.tipo === 'frente' && J.pizz.some(z => dist(z.p.balcao, n) < 20))); irPara(J, g, c[Math.floor(r() * c.length)].id, 'r' + r()); }
+}
+
 export function pensar(J, a, dt) {
   const b = a.bot, r = J.rnd, M = J.mundo; b.tRota = (b.tRota || 0) - dt; b.t -= dt;
   if (a.caido > 0) return;
@@ -46,9 +94,12 @@ export function pensar(J, a, dt) {
     if (b.fuga && a.linhas && r() < 0.12 && M.beco(a.x, a.z)) a.input.linha = true; // fecha o beco atrás de si
     if (a.turbo >= 1 && r() < 0.25 && J.atores.some(x => x !== a && x.caido <= 0 && !x.pedido && dist(a, x) < 5.5)) a.input.turbo = true;
     b.fuga = J.atores.some(x => x !== a && x.caido <= 0 && dist(a, x) < 6);
+    if (b.fuga && r() < 0.05) a.input.pula = true;
     return;
   }
   if (b.est === 'entrega') muda(b, 'ocioso');
+  if (J.rolando() && !a.pedido) return pensarFesta(J, a);
+  if (J.bolo && !a.pedido && (a.bolo || b.querBolo)) return pensarBolo(J, a);
 
   const chamado = a.senha && a.senha.z.chamada?.a === a;
   if (b.est !== 'buscar') { // pedido caído por perto vale mais que qualquer plano
@@ -64,10 +115,10 @@ export function pensar(J, a, dt) {
       const alvo = soltos.filter(o => dist(a, o.dono) < 75).sort((p, q) => dist(a, p.dono) - dist(a, q.dono))[0];
       const emb = soltos.find(o => o.casa.premium && b.sabe && dist(o, o.casa.porta) > 40);
       if (b.papel === 'emboscador' && emb && x < 0.9) { muda(b, a.linhas && r() < 0.6 ? 'armar' : 'emboscada', 40, { alvo: emb, lugar: null }); break; }
-      if (b.papel === 'ladrao' && alvo && x < 0.92) { muda(b, 'caca', 34, { alvo }); break; }
+      if (b.papel === 'ladrao' && alvo && x < 0.6) { muda(b, 'caca', 34, { alvo }); break; }
       if (a.senha) { muda(b, 'espera', 8); break; }
-      if (x < (b.papel === 'honesto' ? 0.95 : 0.3)) {
-        const z = [...J.pizz].sort((p, q) => dist(a, p.p.balcao) + p.fila.length * 45 - dist(a, q.p.balcao) - q.fila.length * 45)[r() < 0.75 ? 0 : 1];
+      if (r() < (b.papel === 'honesto' ? 0.95 : 0.55)) {
+        const z = [...J.pizz].sort((p, q) => dist(a, p.p.balcao) + p.fila.length * 90 - dist(a, q.p.balcao) - q.fila.length * 90)[r() < 0.7 ? 0 : 1];
         J.pedirSenha(a, z); muda(b, 'espera', 6 + r() * 6);
       } else muda(b, 'espera', 9);
       break;
@@ -77,13 +128,14 @@ export function pensar(J, a, dt) {
       irPara(J, a, z.p.no, b.est + z.id);
       break;
     }
-    case 'espera': { // passeia perto; quem não é honesto fica de olho em quem passa
+    case 'espera': { if (a.nome === 'Marreta' && r() < 0.5 && J.atores.some(x => x !== a && x.caido <= 0 && x.imune <= 0 && dist(a, x) < 2.4)) a.input.chuta = true; // tem sempre um brigão
+      // passeia perto; quem não é honesto fica de olho em quem passa
       if (b.papel !== 'honesto' || r() < 0.02) {
         const o = J.pedidos.find(o => o.dono && o.dono !== a && dist(a, o.dono) < 45 && cacadores(J, o) < maxCac(J, o));
-        if (o && r() < 0.5) { muda(b, 'caca', 14, { alvo: o }); break; }
+        if (o && r() < 0.25) { muda(b, 'caca', 14, { alvo: o }); break; }
       }
       if (b.t <= 0) { muda(b, a.senha && r() < 0.6 ? 'espera' : 'ocioso', a.senha ? 7 : 0.5); break; }
-      if (!b.rota.length) { const c = M.nos.filter(n => n.tipo !== 'porta' && n.tipo !== 'balcao' && dist(n, a) < 60 && dist(n, a) > 15 && (b.papel === 'honesto' || J.pizz.some(z => dist(n, z.p.balcao) < 34))); if (c.length) irPara(J, a, c[Math.floor(r() * c.length)].id, 'p' + r()); else irPara(J, a, J.pizz[Math.floor(r() * 3)].p.noRua, 'z' + r()); }
+      if (!b.rota.length) { const c = M.nos.filter(n => n.tipo !== 'porta' && n.tipo !== 'balcao' && dist(n, a) < 60 && dist(n, a) > 15 && (b.papel === 'honesto' || J.pizz.some(z => dist(n, z.p.balcao) < 34))); if (c.length) irPara(J, a, c[Math.floor(r() * c.length)].id, 'p' + r()); else irPara(J, a, J.pizz[Math.floor(r() * J.pizz.length)].p.noRua, 'z' + r()); }
       break;
     }
     case 'pegar': {
@@ -114,7 +166,7 @@ export function pensar(J, a, dt) {
 }
 
 export function dirigir(J, a, dt) {
-  const b = a.bot, i = a.input, M = J.mundo; i.mx = i.mz = 0; i.corre = false;
+  const b = a.bot, i = a.input, M = J.mundo; i.mx = i.mz = 0; i.corre = i.drift = i.empina = false;
   if (a.caido > 0) return;
   if (a.pedido && J.seguro(a) && dist(a, a.pedido.casa.seguro) < 1.4) { b.parado = 0; return; }
   // corta caminho quando já enxerga o ponto seguinte
@@ -128,7 +180,10 @@ export function dirigir(J, a, dt) {
   b.parado = hypot(a.vx, a.vz) < 0.8 && a.monta <= 0 ? (b.parado || 0) + dt : 0;
   if (b.parado > 0.9) { b.travou = (b.travou || 0) + 1; b.desvio = 0.5; b.lado = J.rnd() < 0.5 ? 2 : -2; b.parado = 0; b.tRota = 0; }
   if (b.desvio > 0) { b.desvio -= dt; ang += b.lado; }
+  if (a.guarda && b.est === 'ronda') { i.mx = sin(ang) * 0.6; i.mz = cos(ang) * 0.6; return; }
   const freia = fim && b.est !== 'caca' ? min(1, d / 4 + 0.2) : 1, cap = 0.96 * freia;
   i.mx = sin(ang) * cap; i.mz = cos(ang) * cap;
-  i.corre = (b.est === 'caca' && a.folego > 0.05) || (!!a.pedido && b.fuga) || b.est === 'buscar';
+  i.drift = a.drift ? abs(dif(ang, a.rumo)) > 0.25 : a.v > 9 && abs(dif(ang, a.rumo)) > 0.9;
+  if (b.est === 'espera' && !a.guarda) { if (b.show > 0) { b.show -= dt; i.empina = true; } else if (J.rnd() < dt * 0.04) b.show = 1.4; } // exibido
+  i.corre = (b.est === 'caca' && a.folego > 0.05) || ((!!a.pedido || a.pizzas > 0) && b.fuga) || b.est === 'buscar';
 }

@@ -43,6 +43,14 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #fone em{font:400 16px/1 "Lilita One",sans-serif;color:var(--molho)}
 #fone p{margin:0 0 8px;font-size:14px}
 #fone .sair{display:block;text-align:center;background:#eadfca;font-weight:800;min-height:44px}
+.evento{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:baseline;padding:9px 14px;border-radius:18px;background:var(--molho);color:#fff;box-shadow:0 3px 0 #9c1c15}
+.evento strong{font:400 21px/1.15 "Lilita One",sans-serif}
+.evento em{font:400 23px/1 "Lilita One",sans-serif;color:var(--queijo);font-variant-numeric:tabular-nums}
+.evento small{grid-column:1/3;font-size:14px;line-height:1.35}
+.evento small span{display:block}.evento small b{float:right}.evento small .eu{color:var(--queijo);font-weight:800}
+.evento.bolo{background:#a82f66;box-shadow:0 3px 0 #6d1a40}.evento.meu{animation:vez .7s infinite alternate}
+.ficha{display:flex;gap:12px;align-items:center;padding:8px 14px;border-radius:18px;background:#1c3f8f;color:#fff;box-shadow:0 3px 0 #102757;font-size:14px;line-height:1.3}
+.ficha b{font-size:22px;color:var(--queijo);white-space:nowrap}.ficha strong{display:block;font:400 19px/1.1 "Lilita One",sans-serif}
 .pedido.bravo{background:#ffd9d2}
 .senha{display:flex;gap:12px;align-items:center;border-left:0;background:linear-gradient(90deg,var(--c) 74px,var(--papel) 74px);padding-left:0}
 .senha b{width:74px;flex:none;text-align:center;font:400 30px/1.2 "Lilita One",sans-serif;color:#fff}
@@ -51,7 +59,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .senha.vez{animation:vez .7s infinite alternate}
 @keyframes vez{to{transform:scale(1.035)}}
 
-#avisos{position:absolute;left:50%;top:27%;transform:translateX(-50%);width:min(560px,92vw);display:grid;gap:4px;justify-items:center;text-align:center}
+#avisos{position:absolute;z-index:2;left:50%;top:27%;transform:translateX(-50%);width:min(560px,92vw);display:grid;gap:4px;justify-items:center;text-align:center}
 #avisos p{margin:0;font:400 clamp(20px,3.2vw,28px)/1.1 "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:aviso 2.6s forwards}
 #avisos .bom{color:#8df0b4}#avisos .ruim{color:#ffb0a0}#avisos .ouro{color:var(--queijo);font-size:clamp(28px,5vw,44px)}
 @keyframes aviso{0%{opacity:0;transform:scale(.7)}8%{opacity:1;transform:scale(1.06)}14%{transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
@@ -72,6 +80,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #acoes [data-a=ataca].pau{background:var(--queijo);color:var(--ink);box-shadow:0 3px 0 #b98a14}
 #acoes [data-a=ataca]::before{background:rgba(42,32,48,.45)}
 #acoes [data-a=turbo].cheio{background:#1c62c9;color:#fff;box-shadow:0 3px 0 #123f85}
+#acoes .empina::before{background:#7fd6a2}#acoes .perigo{color:#fff}#acoes .perigo::before{background:var(--molho)}
+#acoes [data-a=drift].cheio{background:#1c62c9;color:#fff}
+#topo kbd{margin-left:4px;padding:1px 7px;border-radius:7px;background:#fff;color:var(--molho);font:800 15px/1.2 Nunito,sans-serif}
+.eventos{margin-bottom:18px}.bot:disabled{background:#ddd2bf;color:#5d5262;cursor:default}
 #base{display:none}
 #acoes button:active{transform:translateY(2px)}
 #acoes .fora{opacity:.55}
@@ -118,15 +130,16 @@ input[type=range]{width:100%;height:32px;accent-color:var(--molho);display:block
 
 @media(pointer:coarse){
   .pc,kbd{display:none!important}.cel{display:block}
-  #acoes{left:auto;right:calc(14px + var(--sr));bottom:calc(20px + var(--sb));transform:none;width:226px;height:200px;display:block;pointer-events:none}
+  #acoes{left:auto;right:calc(14px + var(--sr));bottom:calc(20px + var(--sb));transform:none;width:232px;height:232px;display:block;pointer-events:none}
   #acoes button{position:absolute;min-width:0;padding:0;border-radius:50%;pointer-events:auto}
   #acoes [data-a=ataca]{right:0;bottom:0;width:124px;height:124px;min-width:0}#acoes [data-a=ataca] b{font-size:25px}
   #acoes [data-a=ataca] i{right:50px;top:16px}
-  #acoes [data-a=linha]{right:124px;bottom:106px;width:76px;height:76px}#acoes [data-a=linha] b{font-size:18px}
+  #acoes [data-a=pulo]{right:122px;bottom:104px;width:80px;height:80px}#acoes [data-a=pulo] b{font-size:20px}#acoes [data-a=drift]{display:none}
+  #acoes [data-a=linha]{right:62px;bottom:166px;width:66px;height:66px}#acoes [data-a=linha] b{font-size:16px}
   #acoes [data-a=turbo]{right:134px;bottom:4px;width:94px;height:94px}#acoes [data-a=turbo] b{font-size:22px}
   #acoes [data-a=linha]:not(.pronto){display:none}
-  #acoes [data-a=bike]{right:4px;bottom:138px;width:58px;height:58px;opacity:.85}#acoes [data-a=bike] b{font-size:14px}
-  #contexto{bottom:calc(228px + var(--sb))}
+  #acoes [data-a=bike]{right:2px;bottom:130px;width:56px;height:56px;opacity:.85}#acoes [data-a=bike] b{font-size:14px}
+  #contexto{bottom:calc(262px + var(--sb))}
   #base{display:block;position:absolute;left:calc(16px + var(--sl));bottom:calc(40px + var(--sb));width:124px;height:124px;border-radius:50%;border:4px solid rgba(255,255,255,.5)}
   #folego{bottom:calc(8px + var(--sb));left:calc(20px + var(--sl));transform:none;width:120px}
   #mapa{width:120px;height:120px}
@@ -144,7 +157,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--molho);display:block
   #titulo{background:linear-gradient(0deg,rgba(229,53,43,.96) 45%,rgba(229,53,43,0) 85%)}
   #avisos{top:35%}
 }
-@media(max-width:560px) and (pointer:fine){#acoes button{min-width:62px;padding:6px 4px}#acoes b{font-size:15px}}
+@media(max-width:700px) and (pointer:fine){#acoes button{min-width:62px;padding:6px 4px}#acoes b{font-size:15px}}
 @media(max-width:380px) and (pointer:coarse){#base{width:100px;height:100px;left:10px}#acoes [data-a=turbo]{width:84px;height:84px}}
 @media(max-height:480px){h1{font-size:44px}#titulo{gap:9px;padding-bottom:16px}#titulo p{font-size:15px}#jogar{min-height:50px;font-size:24px}.pedido:not(.bravo) small{display:none}}
 @media(prefers-reduced-motion:reduce){.senha.vez,#grana.pulo{animation:none}}

@@ -1,10 +1,10 @@
 // O bairro: só dados e geometria 2D (x, z). Sem three.js, para rodar também em teste no Node.
-// Grade de 4x4 quarteirões. Cada quarteirão é cortado por dois becos em cruz,
+// Grade de 6x6 quarteirões. Cada quarteirão é cortado por dois becos em cruz,
 // que formam 4 lotes, e a frente de cada lote dá para a rua.
 
-export const QUADRA = 40, RUA = 12, BECO = 4.5, N = 4;
+export const QUADRA = 40, RUA = 12, BECO = 4.5, N = 6;
 export const PASSO = QUADRA + RUA;
-export const METADE = (N * QUADRA + (N + 1) * RUA) / 2; // 110
+export const METADE = (N * QUADRA + (N + 1) * RUA) / 2; // 162
 export const LOTE = (QUADRA - BECO) / 2;
 export const RAIO_VISTA = 14;   // o que o morador enxerga da porta
 export const RAIO_SEGURO = 3;   // entrou aqui com o pedido, ninguém tira
@@ -26,31 +26,34 @@ export function sorteador(seed) {
 const PREMIUM = [
   { nome: 'Dona Zuleide', q: [0, 0, 1, 1, 'x'], casa: { parede: 0xf58fb0, teto: 0x2f6fd0, tipo: 'piramide', enfeite: 'varal' },
     foto: { fundo: '#9fd8ff', pele: '#e8b48c', cabelo: '#c9c9d6', corte: 'coque', extra: 'oculos', roupa: '#d2447a' } },
-  { nome: 'Seu Osvaldo', q: [2, 0, -1, 1, 'z'], casa: { parede: 0x3fae6a, teto: 0xf2efe6, tipo: 'laje', enfeite: 'parabolica' },
+  { nome: 'Seu Osvaldo', q: [3, 0, -1, 1, 'z'], casa: { parede: 0x3fae6a, teto: 0xf2efe6, tipo: 'laje', enfeite: 'parabolica' },
     foto: { fundo: '#ffd873', pele: '#b9764a', cabelo: '#3a2a22', corte: 'bone', extra: 'bigode', roupa: '#2c8a50' } },
-  { nome: 'Kelly Cristina', q: [3, 1, -1, -1, 'z'], casa: { parede: 0x8a5bd6, teto: 0xffd23f, tipo: 'torre', enfeite: 'piscina' },
+  { nome: 'Kelly Cristina', q: [5, 1, -1, -1, 'z'], casa: { parede: 0x8a5bd6, teto: 0xffd23f, tipo: 'torre', enfeite: 'piscina' },
     foto: { fundo: '#c9f2d0', pele: '#d99a6c', cabelo: '#ff4fa0', corte: 'longo', extra: 'brinco', roupa: '#6a3fc0' } },
-  { nome: 'Professor Nilo', q: [0, 2, 1, -1, 'z'], casa: { parede: 0xf7f4ec, teto: 0xd8392b, tipo: 'duas', enfeite: 'bandeira' },
+  { nome: 'Professor Nilo', q: [0, 3, 1, -1, 'z'], casa: { parede: 0xf7f4ec, teto: 0xd8392b, tipo: 'duas', enfeite: 'bandeira' },
     foto: { fundo: '#f7b38c', pele: '#8a5636', cabelo: '#1f1a18', corte: 'curto', extra: 'barba', roupa: '#f4f0e4' } },
-  { nome: 'Tia Cida', q: [1, 3, 1, 1, 'x'], casa: { parede: 0xffd23f, teto: 0xf07a22, tipo: 'piramide', enfeite: 'coqueiro' },
+  { nome: 'Tia Cida', q: [1, 5, 1, 1, 'x'], casa: { parede: 0xffd23f, teto: 0xf07a22, tipo: 'piramide', enfeite: 'coqueiro' },
     foto: { fundo: '#b9a5ff', pele: '#6f4329', cabelo: '#2a1a14', corte: 'cacheado', extra: 'brinco', roupa: '#ffb020' } },
-  { nome: 'Magrão', q: [3, 2, 1, 1, 'x'], casa: { parede: 0x33303f, teto: 0x9be22d, tipo: 'laje', enfeite: 'som' },
+  { nome: 'Magrão', q: [5, 3, 1, 1, 'x'], casa: { parede: 0x33303f, teto: 0x9be22d, tipo: 'laje', enfeite: 'som' },
     foto: { fundo: '#ff8f7a', pele: '#eec39c', cabelo: '#7ed321', corte: 'moicano', extra: 'escuro', roupa: '#1c1a24' } },
-  { nome: 'Dr. Peixoto', q: [2, 2, 1, -1, 'x'], casa: { parede: 0x8fd6f0, teto: 0x1d2f6b, tipo: 'duas', enfeite: 'gnomos' },
+  { nome: 'Dr. Peixoto', q: [3, 4, 1, -1, 'x'], casa: { parede: 0x8fd6f0, teto: 0x1d2f6b, tipo: 'duas', enfeite: 'gnomos' },
     foto: { fundo: '#d8e0ea', pele: '#f0c8a4', cabelo: '#8a6a44', corte: 'lateral', extra: 'gravata', roupa: '#24365f' } },
   { nome: 'Vó Nair', q: [1, 1, -1, 1, 'x'], casa: { parede: 0xf07a22, teto: 0xffffff, tipo: 'torre', enfeite: 'cactos' },
     foto: { fundo: '#8fe0d2', pele: '#c98d62', cabelo: '#ffffff', corte: 'lenco', extra: 'oculos', roupa: '#1f9a8a' } },
 ];
 
 const PIZZARIAS = [
-  { nome: 'Dom Fornalha', q: [1, 0, 1, 1, 'z'], cor: 0xe5352b, css: '#e5352b' },
-  { nome: 'Massa Bruta', q: [3, 0, 1, 1, 'z'], cor: 0x1f9a55, css: '#1f9a55' },
-  { nome: 'Borda Dupla', q: [1, 2, 1, 1, 'x'], cor: 0x7a3fd0, css: '#7a3fd0' },
+  { nome: 'Dom Fornalha', q: [2, 1, 1, 1, 'z'], cor: 0xe5352b, css: '#e5352b' },
+  { nome: 'Massa Bruta', q: [4, 0, 1, 1, 'z'], cor: 0x1f9a55, css: '#1f9a55' },
+  { nome: 'Borda Dupla', q: [2, 3, 1, 1, 'x'], cor: 0x7a3fd0, css: '#7a3fd0' },
+  { nome: 'Quatro Cantos', q: [0, 4, 1, 1, 'x'], cor: 0x1c7fd0, css: '#1c7fd0' },
+  { nome: 'Dona Brasa', q: [4, 4, -1, 1, 'z'], cor: 0xd96a10, css: '#d96a10' },
 ];
-const OFICINA = [0, 1, 1, -1, 'x'];
-const CASA_VENDA = [2, 3, -1, -1, 'z'];
-const PRACA = [2, 1], CAMPO = [0, 3];
-const PREDIOS = [[1, 0, -1, -1], [3, 0, -1, 1], [2, 2, -1, 1], [3, 3, 1, 1], [0, 2, -1, 1], [3, 3, -1, 1], [1, 1, 1, -1], [2, 0, 1, -1]];
+const OFICINAS = [[0, 1, 1, -1, 'x'], [4, 2, 1, 1, 'x']];
+const CASA_VENDA = [3, 5, -1, -1, 'z'];
+const PRACA = [3, 2], CAMPO = [1, 4], MANSAO = [5, 5]; // quarteirões inteiros
+const aberto = (a, b) => [PRACA, CAMPO, MANSAO].some(q => q[0] === a && q[1] === b);
+const PREDIOS = [[1, 0, -1, -1], [3, 0, 1, -1], [4, 1, -1, 1], [2, 2, -1, 1], [5, 0, 1, 1], [0, 2, -1, 1], [5, 4, -1, 1], [1, 1, 1, -1], [3, 3, 1, -1], [2, 5, 1, 1], [4, 5, -1, -1], [0, 5, -1, 1], [1, 3, 1, 1], [4, 3, -1, 1], [2, 0, -1, 1], [1, 2, -1, -1]];
 
 const COMUNS = ['Beto', 'Sandra', 'Edu', 'Marlene', 'Caio', 'Jussara', 'Toninho', 'Bia', 'Valdir', 'Rosana', 'Léo', 'Neide', 'Wagner', 'Paty', 'Ivo', 'Regina', 'Guga', 'Lurdes', 'Alan', 'Fátima', 'Rui', 'Solange', 'Zeca', 'Dalva', 'Igor', 'Marta', 'Ciro', 'Telma', 'Raul', 'Vera', 'Dudu', 'Célia', 'Hugo', 'Inês', 'Nico', 'Odete', 'Téo', 'Lia', 'Davi', 'Rute'];
 const PAREDES = [0xe9dfcf, 0xd9c7ae, 0xc9d3cf, 0xd8b9a4, 0xbfc9d6, 0xe3d7b8, 0xcdbfd0];
@@ -80,7 +83,8 @@ export function criarMundo() {
   for (let i = 0; i <= N; i++) { meioV[i] = []; for (let b = 0; b < N; b++) { meioV[i][b] = no(ruaPos(i), quadraPos(b), 'meio'); liga(meioV[i][b], cruz[i][b]); liga(meioV[i][b], cruz[i][b + 1]); } }
   for (let a = 0; a < N; a++) { centro[a] = []; for (let b = 0; b < N; b++) {
     const c = centro[a][b] = no(quadraPos(a), quadraPos(b), 'beco');
-    for (const m of [meioH[a][b], meioH[a][b + 1], meioV[a][b], meioV[a + 1][b]]) liga(c, m, true);
+    const mansao = a === MANSAO[0] && b === MANSAO[1]; // só tem portão ao norte e ao sul
+    for (const m of [meioH[a][b], meioH[a][b + 1], ...(mansao ? [] : [meioV[a][b], meioV[a + 1][b]])]) liga(c, m, true);
   } }
 
   // Transforma (frente, lado) do lote em coordenada do mundo. frente=0 e lado=0 é o canto dos becos.
@@ -133,12 +137,12 @@ export function criarMundo() {
     pizzarias.push(pz); lotes.set(p.q.slice(0, 4).join(), pz);
   });
 
-  const Lo = lote(OFICINA);
-  addCaixa(Lo.P(0, 0), Lo.P(7, 14), 5);
-  muro(Lo, [7, 0], [LOTE - 2.5, 0.35]); muro(Lo, [0, 14], [0.35, LOTE - 2.5]);
-  const op = Lo.P(10, 7), oficina = { L: Lo, x: op[0], z: op[1] };
-  pontos.push({ tipo: 'oficina', x: op[0], z: op[1], r: 3.2 });
-  lotes.set(OFICINA.slice(0, 4).join(), oficina);
+  const oficinas = OFICINAS.map(q => {
+    const Lo = lote(q), op = Lo.P(10, 7), o = { L: Lo, x: op[0], z: op[1] };
+    addCaixa(Lo.P(0, 0), Lo.P(7, 14), 5);
+    muro(Lo, [7, 0], [LOTE - 2.5, 0.35]); muro(Lo, [0, 14], [0.35, LOTE - 2.5]);
+    pontos.push({ tipo: 'oficina', x: op[0], z: op[1], r: 3.2 }); lotes.set(q.slice(0, 4).join(), o); return o;
+  });
 
   const venda = criarCasa(CASA_VENDA, { nome: 'Casa à venda', casa: { parede: 0x2bb3b0, teto: 0xffffff, tipo: 'torre', enfeite: 'placa' }, foto: null, aVenda: true });
   pontos.push({ tipo: 'casa', x: venda.seguro.x, z: venda.seguro.z, r: 3 });
@@ -150,14 +154,20 @@ export function criarMundo() {
   });
 
   // Praça e campinho ocupam o quarteirão inteiro e ficam abertos.
-  const praca = { x: quadraPos(PRACA[0]), z: quadraPos(PRACA[1]) }, campo = { x: quadraPos(CAMPO[0]), z: quadraPos(CAMPO[1]) };
+  const bloco = ([a, b], nome) => ({ nome, x: quadraPos(a), z: quadraPos(b), no: centro[a][b] });
+  const praca = bloco(PRACA, 'praça'), campo = bloco(CAMPO, 'campinho'), mansao = bloco(MANSAO, 'Mansão');
+  { // mansão: muro alto em volta e dois portões
+    const { x, z } = mansao, w = 19, p = 3.6, m = (a, b) => { const c = addCaixa(a, b, 2.8); c.mansao = true; muros.push(c); };
+    for (const s of [-1, 1]) { m([x + s * w - 0.3, z - w], [x + s * w + 0.3, z + w]); m([x - w, z + s * w - 0.3], [x - p, z + s * w + 0.3]); m([x + p, z + s * w - 0.3], [x + w, z + s * w + 0.3]); }
+    mansao.corpo = addCaixa([x + 8, z - 12], [x + 17, z + 12], 9); circulos.push({ x: x - 11, z, r: 3, h: 1 });
+  }
   circulos.push({ x: praca.x + 9, z: praca.z + 9, r: 3.4, h: 1 });
   for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2 + 0.2, r = 13 + (k % 3) * 2; const x = praca.x + Math.cos(a) * r, z = praca.z + Math.sin(a) * r; if (Math.abs(x - praca.x) > 3 && Math.abs(z - praca.z) > 3 && Math.hypot(x - praca.x - 9, z - praca.z - 9) > 5) addArvore(x, z, 1 + (k % 4) * 0.15); }
 
   // Casas comuns nos lotes que sobraram.
   let c = 0;
   for (let bi = 0; bi < N; bi++) for (let bj = 0; bj < N; bj++) {
-    if ((bi === PRACA[0] && bj === PRACA[1]) || (bi === CAMPO[0] && bj === CAMPO[1])) continue;
+    if (aberto(bi, bj)) continue;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       if (lotes.has([bi, bj, sx, sz].join())) continue;
       const pick = a => a[Math.floor(rnd() * a.length)];
@@ -171,7 +181,7 @@ export function criarMundo() {
 
   // Carros estacionados: blocos encostados no meio-fio, longe do eixo da rua.
   const CORES = [0xd8392b, 0xf2efe6, 0x2f6fd0, 0x33303f, 0xffd23f, 0x7d8a96];
-  for (let k = 0; k < 26; k++) {
+  for (let k = 0; k < 54; k++) {
     const vert = rnd() < 0.5, r = ruaPos(Math.floor(rnd() * (N + 1))), t = quadraPos(Math.floor(rnd() * N)) + (rnd() < 0.5 ? -1 : 1) * (7 + rnd() * 8), lado = rnd() < 0.5 ? -4.7 : 4.7;
     const x = vert ? r + lado : t, z = vert ? t : r + lado, lx = vert ? 1 : 2.1, lz = vert ? 2.1 : 1;
     if (carros.some(o => Math.hypot(o.x - x, o.z - z) < 7)) continue;
@@ -183,6 +193,7 @@ export function criarMundo() {
   // Pedaços de pau espalhados: em becos, na praça e no campinho.
   const paus = [];
   for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+    if (a === MANSAO[0] && b === MANSAO[1]) continue;
     const d = rnd() < 0.5 ? [0, 11] : [11, 0], s = rnd() < 0.5 ? 1 : -1;
     paus.push({ x: quadraPos(a) + d[0] * s, z: quadraPos(b) + d[1] * s, t: 0 });
   }
@@ -256,7 +267,7 @@ export function criarMundo() {
   // Está num beco? Devolve onde a linha seria esticada, de muro a muro.
   function beco(x, z, rumo) {
     for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
-      if ((a === PRACA[0] && b === PRACA[1]) || (a === CAMPO[0] && b === CAMPO[1])) continue;
+      if (aberto(a, b)) continue;
       const dx = x - quadraPos(a), dz = z - quadraPos(b), m = BECO / 2, lim = QUADRA / 2 - 3;
       if (Math.abs(dx) > lim || Math.abs(dz) > lim) continue;
       const v = Math.abs(dx) < m, h = Math.abs(dz) < m; if (!v && !h) continue;
@@ -266,5 +277,5 @@ export function criarMundo() {
     return null;
   }
 
-  return { casas, pizzarias, oficina, venda, predios, muros, arvores, carros, paus, pontos, praca, campo, caixas, circulos, nos, centro, resolver, raio, livre, noPerto, rota, beco };
+  return { casas, pizzarias, oficinas, venda, mansao, predios, muros, arvores, carros, paus, pontos, praca, campo, caixas, circulos, nos, centro, resolver, raio, livre, noPerto, rota, beco };
 }
