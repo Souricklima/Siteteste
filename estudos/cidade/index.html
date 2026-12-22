@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cidade modular</title><meta name="claude:search" content="Rua brasileira estilizada em 3D, montada com peças que se encaixam: pizzaria, casa 134, lanchonete, sobrado, casinhas, praça, quadra e becos. Arraste para girar, escolha o lugar e embaralhe a ordem dos lotes. Também mostra personagens animados feitos com peças que trocam. Estudo de cenário para um jogo de entregas.">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#2f8bec;color:#fff;font:600 15px/1.2 system-ui,sans-serif}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#b{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 10px;pointer-events:none}
+[role=group]{display:flex;flex-wrap:wrap;justify-content:center;pointer-events:auto;background:#2b2350;border-radius:12px;padding:3px}button{font:inherit;color:#fff;background:none;border:0;border-radius:9px;min-height:44px;padding:0 13px;cursor:pointer}button[aria-pressed=true]{background:#ffc93a;color:#2b2350}#e{pointer-events:auto;background:#d9362f;border-radius:12px;min-height:50px;padding:0 18px}button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+@media(max-width:480px){button{padding:0 11px;font-size:14px}}
+#m{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:24px}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.min.js","three/addons/":"../../vendor/addons/"}}</script></head><body><div id="m">Carregando a cidade</div>
+<div id="b"><div role="group" aria-label="Lugar"><button data-v="rua">Rua</button><button data-v="pizzaria">Pizzaria</button><button data-v="casa">Casa 134</button><button data-v="lanches">Lanches</button><button data-v="beco">Beco</button><button data-v="cima">De cima</button><button data-v="gente">Personagens</button></div><button id="e">Embaralhar a rua</button></div>
+<script type="module">
+import {cria,PADRAO,embaralha} from './cena.js';const $=i=>document.getElementById(i),{PI}=Math,lim=(x,a,b)=>Math.min(b,Math.max(a,x));
+try{
+const celular=matchMedia('(pointer:coarse)').matches,dpr=()=>Math.min(devicePixelRatio,celular?1.5:2),c=await cria('./',{celular}),tela=c.re.domElement;tela.setAttribute('aria-label','Rua em 3D com personagens. Arraste para girar.');document.body.prepend(tela);
+// p = peça de referência; x,y,z = alvo no lote; a,e = giro e altura; L,A = o que precisa caber
+const VI={rua:{x:-4,y:2.5,z:5.6,a:-1.27,e:.045,L:9,A:7.2,fix:1},pizzaria:{p:'pizzaria',x:0,y:2.95,z:.5,a:.12,e:.03,L:12.5,A:9.4},casa:{p:'casa134',x:0,y:3.7,z:.4,a:.1,e:.02,L:17,A:10.4},lanches:{p:'lanches',x:.2,y:2.7,z:.5,a:-.12,e:.03,L:12.5,A:8.2},beco:{p:'beco',x:0,y:1.9,z:-1.5,a:.03,e:.03,L:4.2,A:5.4},cima:{x:0,y:0,z:5.5,a:.3,e:.98,L:50,A:31,fix:1},gente:{x:0,y:1.12,z:5.2,a:0,e:.02,L:8.6,A:2.9,fix:1}};
+let ordem=PADRAO,lugar='rua',v,x0=0;c.rua(ordem);c.poe();
+const mede=()=>c.mede(innerWidth,innerHeight,dpr());addEventListener('resize',mede);mede();
+function vai(k){lugar=k;const q=VI[k];v={...q,k:1,a0:q.a};v.cx=q.x;v.cz=q.z;v.g=0;if(!q.fix){const [x,l]=c.lugar[q.p];v.cx=x+(l?-q.x:q.x);v.cz=l?13.1-q.z:q.z;v.g=l?PI:0}if(k=='gente')c.fila();else c.poe();$('e').textContent=k=='gente'?'Sortear moradores':'Embaralhar a rua';document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==k))}
+function quadro(){const ar=c.cam.aspect,ret=ar<1,t=Math.tan(c.cam.fov*PI/360),L=v.L*(ret?lugar=='cima'?.62:lugar=='gente'?.5:lugar=='beco'?.8:.62:1),D=Math.max(v.A/2/t,L/2/t/ar)*v.k,a=v.a+v.g,ce=Math.cos(v.e),dy=(ret?-.06:-.035)*D,y=lugar=='gente'?v.y+(1.62-v.y)*lim((1-v.k)/.6,0,1):v.y;
+ c.cam.position.set(v.cx+Math.sin(a)*ce*D,Math.max(.45,y+dy+Math.sin(v.e)*D),v.cz+Math.cos(a)*ce*D);c.cam.lookAt(v.cx,y+dy,v.cz)}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>vai(b.dataset.v));
+$('e').onclick=()=>{if(lugar=='gente'){c.novos();c.fila()}else{ordem=embaralha();c.rua(ordem);vai(lugar)}window.ordem=ordem};vai('rua');
+const pt=new Map();let dist=0;const zoom=q=>{v.k=lim(v.k*q,.3,1.5)};
+tela.onpointerdown=e=>{pt.set(e.pointerId,e);tela.setPointerCapture(e.pointerId);dist=0};tela.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;if(pt.size===1){const dx=e.clientX-a.clientX,G=lugar=='rua'||lugar=='cima'?9:lugar=='beco'?.5:1.1;if(lugar=='gente'&&innerWidth<innerHeight)v.cx=lim(v.cx-dx*.012,-3,3);else v.a=lim(v.a-dx*.004,v.a0-G,v.a0+G);v.e=lim(v.e+(e.clientY-a.clientY)*.003,-.05,1.35)}pt.set(e.pointerId,e);if(pt.size===2){const [p,q]=[...pt.values()],D=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(dist)zoom(dist/D);dist=D}};tela.onpointerup=tela.onpointercancel=e=>{pt.delete(e.pointerId);dist=0};
+tela.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
+c.re.setAnimationLoop(t=>{const d=Math.min(.1,(t-x0)/1000);x0=t;quadro();c.desenha(d);window.pronto=(window.pronto||0)+1});$('m').remove();window.v=()=>v;window.c=c;
+}catch(e){console.error(e);$('m').textContent='Não consegui abrir a cidade neste aparelho. Tente em outro navegador.'}
+</script></body></html>
