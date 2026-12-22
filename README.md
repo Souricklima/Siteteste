@@ -1,0 +1,15 @@
+# Food Delivery Rush (protótipo)
+
+Jogo 3D em terceira pessoa para validar o loop: pegar senha, entregar, roubar, emboscar. HTML e three.js, sem etapa de build.
+
+Rodar: `npm start` (ou qualquer servidor estático nesta pasta) e abrir `index.html`. Não abre direto do disco, porque usa módulos.
+
+| Arquivo | O que tem |
+| --- | --- |
+| `js/regras.js` | Regras e economia. Os números de equilíbrio ficam em `CFG`, `PRATOS` e `VEICULOS`, no topo |
+| `js/bots.js` | Decisões dos bots (honesto, ladrão, emboscador) |
+| `js/mundo.js` | Mapa, clientes premium, colisão e caminhos |
+| `js/cena.js` | Desenho em 3D |
+| `js/main.js` | Controles, interface e progresso salvo |
+
+Medir o equilíbrio sem tela: `node testes/simular.mjs 15 1 honesto` (minutos, semente, papel do jogador).
