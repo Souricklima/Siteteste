@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Teste de estilo</title>
+<meta name="claude:search" content="Teste de estilo de arte do jogo Food Delivery Rush. Um shader de pintura roda ao vivo sobre quatro imagens e a pessoa compara antes e depois, escolhe entre quatro estilos prontos e ajusta retícula, hachura, pincelada, contorno, cor chapada e intensidade da cor. Visual de cartaz de desenho, com céu azul e amarelo. Também chamado de filtro de pintura, painterly shader ou comparador de estilos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--ceu:#5fb6ff;--tinta:#25103a;--sol:#ffd52e;--papel:#fff8ea;--molho:#c9221c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ceu);color:var(--tinta);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 40px}
+h1{font:400 clamp(32px,5vw,46px)/1.05 "Lilita One",Impact,sans-serif;margin:0 0 4px}
+h2{font:400 21px/1.1 "Lilita One",Impact,sans-serif;margin:0 0 10px}
+p{margin:0;max-width:66ch}
+button{font:800 16px/1.2 Nunito,system-ui,sans-serif;color:var(--tinta);background:var(--papel);border:3px solid var(--tinta);border-radius:12px;min-height:46px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--sol)}
+:focus-visible{outline:4px solid var(--molho);outline-offset:2px}
+#cenas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 12px}
+#cenas button{padding:0;overflow:hidden;display:flex;flex-direction:column}
+#cenas img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+#cenas span{padding:7px 6px;margin:auto}
+#quadro{border:4px solid var(--tinta);border-radius:14px;overflow:auto;background:var(--tinta);aspect-ratio:1672/941;overscroll-behavior:contain}
+#folha{position:relative;width:100%}#folha.perto{width:260%}
+#folha canvas,#folha img{display:block;width:100%}
+#antes{position:absolute;inset:0;height:100%}
+#corte{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--sol);pointer-events:none}
+#aviso{position:absolute;left:12px;top:12px;background:var(--papel);border-radius:10px;padding:6px 12px}
+#aviso:empty{display:none}
+.barra{display:flex;gap:12px;align-items:center;margin:12px 0 22px;flex-wrap:wrap}
+.barra label{flex:1 1 240px;display:flex;gap:12px;align-items:center;font-weight:800}
+input[type=range]{accent-color:var(--molho);width:100%;height:44px;margin:0;cursor:pointer}
+.painel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px 34px;background:var(--papel);border:4px solid var(--tinta);border-radius:16px;padding:20px}
+#estilos{display:grid;gap:8px}#estilos button{text-align:left;background:#fff}#estilos button[aria-pressed=true]{background:var(--sol)}#estilos small{display:block;font:600 14px/1.35 Nunito,system-ui,sans-serif}
+#ajustes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 24px}
+#ajustes label{font-weight:800}
+.fim{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.fim button{background:var(--molho);color:#fff}
+@media(max-width:760px){.painel{grid-template-columns:minmax(0,1fr);padding:16px}#cenas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){#ajustes{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<h1>Teste de estilo</h1>
+<p>O shader roda ao vivo em cima da imagem. Escolha a cena, arraste o antes e depois e mexa nos ajustes.</p>
+<div id="cenas"></div>
+<div id="quadro" tabindex="0" aria-label="Imagem com o shader aplicado"><div id="folha"><canvas id="tela" width="1672" height="941"></canvas><img id="antes" alt="Imagem original"><div id="corte"></div><div id="aviso">Pintando…</div></div></div>
+<div class="barra"><label for="divisa"><span>Antes</span><input id="divisa" type="range" min="0" max="100" value="0"><span>Depois</span></label><button id="perto" aria-pressed="false">Ver de perto</button></div>
+<section class="painel">
+<div><h2>Estilos prontos</h2><div id="estilos"></div></div>
+<div><h2>Ajustes</h2><div id="ajustes"></div><div class="fim"><button id="copiar">Copiar ajustes</button><span id="copiado" role="status"></span></div></div>
+</section>
+</main>
+<script type="module">
+import { criaPincel } from './pincel.js';
+const $ = s => document.querySelector(s);
+const CENAS = [['mistura', 'Mistura das duas', 'cores da colorida, queixo da suave'], ['colorida', 'A colorida', ''], ['suave', 'A suave', ''], ['jogo', 'Nosso jogo hoje', '']];
+const ESTILOS = [
+  ['Ilustração', 'bolinhas na luz, hachura na sombra, traço fino', { trama: .7, ponto: 5.2, tam: .8, forca: .3, contorno: .4, chapado: .15, cor: 1 }],
+  ['Pincel e nanquim', 'pincelada visível com contorno solto por cima', { trama: 0, ponto: 6.5, tam: 1, forca: .85, contorno: .6, chapado: .6, cor: 1.12 }],
+  ['Pintura', 'só tinta, sem contorno', { trama: 0, ponto: 6.5, tam: 1.35, forca: 1, contorno: 0, chapado: .35, cor: 1.15 }],
+  ['Desenho limpo', 'cor chapada e traço forte, quase sem pincel', { trama: 0, ponto: 6.5, tam: .8, forca: .2, contorno: .9, chapado: .95, cor: 1.15 }],
+];
+const AJUSTES = [['trama', 'Bolinhas e hachura', 0, 1], ['ponto', 'Tamanho das bolinhas', 4, 12], ['tam', 'Tamanho da pincelada', .5, 2.4], ['forca', 'Força da pincelada', 0, 1], ['contorno', 'Contorno', 0, 1], ['chapado', 'Cor chapada', 0, 1], ['cor', 'Intensidade da cor', .6, 1.6]];
+let cena = 'mistura', estilo = 0, v = { ...ESTILOS[0][2] }, pedido = 0;
+const h = window.claude?.hot; h?.snapshot?.(() => ({ cena, estilo, v }));
+const comeca = d => {
+  if (d?.v) { cena = CENAS.some(c => c[0] === d.cena) ? d.cena : cena; estilo = d.estilo; v = { ...v, ...d.v }; }
+  $('#cenas').innerHTML = CENAS.map(([id, nome]) => `<button data-c="${id}"><img src="img/${id}.jpg" alt=""><span>${nome}</span></button>`).join('');
+  $('#estilos').innerHTML = ESTILOS.map(([n, t], i) => `<button data-e="${i}">${n}<small>${t}</small></button>`).join('');
+  $('#ajustes').innerHTML = AJUSTES.map(([k, n, a, b]) => `<label for="a-${k}">${n}<input type="range" id="a-${k}" min="${a}" max="${b}" step="0.01"></label>`).join('');
+  let pincel = null; try { pincel = criaPincel($('#tela')); } catch (e) { console.error(e); }
+  const mostra = () => {
+    document.querySelectorAll('#cenas button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === cena)); document.querySelectorAll('#estilos button').forEach((b, i) => b.setAttribute('aria-pressed', i === estilo));
+    for (const [k] of AJUSTES) $('#a-' + k).value = v[k];
+  };
+  const pinta = () => { cancelAnimationFrame(pedido); pedido = requestAnimationFrame(() => { pincel?.pinta(v); $('#aviso').textContent = ''; document.body.dataset.pronto = cena; }); };
+  const abre = async id => {
+    cena = id; mostra(); delete document.body.dataset.pronto; $('#aviso').textContent = 'Pintando…'; $('#antes').src = `img/${id}.jpg`;
+    if (!pincel) { $('#aviso').textContent = 'Este aparelho não roda o shader. Tente no computador.'; return; }
+    try { const r = await fetch(`img/${id}.jpg`); if (!r.ok) throw 0; let b = await createImageBitmap(await r.blob()); if (matchMedia('(pointer:coarse)').matches) b = await createImageBitmap(b, { resizeWidth: 1254, resizeHeight: 706, resizeQuality: 'high' }); if (cena !== id) return; pincel.imagem(b); setTimeout(pinta, 30); } catch { $('#aviso').textContent = 'A imagem não abriu. Toque nela de novo.'; }
+  };
+  const divide = () => { const d = $('#divisa').value; $('#antes').style.clipPath = `inset(0 ${100 - d}% 0 0)`; $('#corte').style.cssText = `left:${d}%;display:${d > 0 && d < 100 ? 'block' : 'none'}`; };
+  $('#cenas').onclick = e => { const b = e.target.closest('button'); if (b) abre(b.dataset.c); };
+  $('#estilos').onclick = e => { const b = e.target.closest('button'); if (!b) return; estilo = +b.dataset.e; v = { ...ESTILOS[estilo][2] }; mostra(); pinta(); };
+  $('#ajustes').oninput = e => { v[e.target.id.slice(2)] = +e.target.value; estilo = -1; document.querySelectorAll('#estilos button').forEach(b => b.setAttribute('aria-pressed', false)); pinta(); };
+  $('#divisa').oninput = divide;
+  $('#perto').onclick = e => { const p = $('#folha').classList.toggle('perto'), q = $('#quadro'); e.currentTarget.setAttribute('aria-pressed', p); if (p) { q.scrollLeft = q.scrollWidth * .44 - q.clientWidth / 2; q.scrollTop = q.scrollHeight * .46 - q.clientHeight / 2; } };
+  $('#copiar').onclick = async () => { const t = `Shader: ${estilo < 0 ? 'ajuste próprio' : ESTILOS[estilo][0]}, ` + AJUSTES.map(([k, n]) => `${n.toLowerCase()} ${v[k].toFixed(2)}`).join(', '); try { await navigator.clipboard.writeText(t); $('#copiado').textContent = 'Copiado. Cole na conversa.'; } catch { $('#copiado').textContent = t; } };
+  divide(); abre(cena);
+};
+h?.ready ? h.ready(comeca) : comeca(h?.data);
+</script></body></html>
