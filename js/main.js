@@ -27,20 +27,24 @@ const age = a => { if (!jogando || painel) return; if (a === 'ataca') return aju
 let mirando = false; // botão direito do mouse mira; E derrapa quando não há nada para usar
 const mira = v => { mirando = ajuda.mirando = C.mira = v; if (v && !eu.paus) avisa('Sem pau. Pegue um no chão'); };
 const usa = () => { if (!jogando || painel) return; const c = J.agir(eu); if (!c) return; if (['mural', 'oficina', 'venda', 'casa'].includes(c.tipo)) abre(c.tipo, c.z); };
+const VIRA = { KeyA: 1, ArrowLeft: 1, KeyD: -1, ArrowRight: -1 }, toque1 = { c: '', t: 0 }; let derrapa = '';
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (jogando) painel ? fecha() : abre('menu'); return; }
   if (!jogando || e.target.matches?.('input')) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !painel) e.preventDefault();
   if (e.repeat) return; tecla.add(e.code);
+  if (VIRA[e.code]) { const t = e.timeStamp; if (toque1.c === e.code && t - toque1.t < 320) derrapa = e.code; toque1.c = e.code; toque1.t = t; } // dois toques no mesmo lado: drift enquanto segurar
   if (e.code === 'KeyC') return fone();
   if (aberto && /^Digit[1-9]$/.test(e.code)) return pede(+e.code[5] - 1);
   if (e.code === 'KeyM') return painel === 'mapa' ? fecha() : abre('mapa');
   if (e.code === 'KeyE' || (e.code === 'Enter' && !painel)) { if (painel) fecha(); else { const c = J.contexto(eu); if (c && c.tipo !== 'nada') { tecla.delete(e.code); usa(); } } return; }
   if (ACOES[e.code]) age(ACOES[e.code]);
 });
-addEventListener('keyup', e => { tecla.delete(e.code); }); addEventListener('blur', () => { tecla.clear(); mira(false); });
+addEventListener('keyup', e => { tecla.delete(e.code); if (e.code === derrapa) derrapa = ''; }); addEventListener('blur', () => { tecla.clear(); mira(false); });
 const tela = $('#tela'), preso = () => document.pointerLockElement === tela;
 const gira = (dx, dy, k) => { C.yaw -= dx * k; C.pitch = max(-.12, min(1.1, C.pitch + dy * k * .8)); olho.t = agora; };
+// rodinha para trás puxa o guidão e sobe a frente; para a frente, abaixa
+tela.addEventListener('wheel', e => { if (!jogando || painel || e.ctrlKey) return; e.preventDefault(); eu.input.puxa = max(-1, min(1, (eu.input.puxa || 0) + max(-1.2, min(1.2, e.deltaY * (e.deltaMode ? 33 : 1) / 100)) * .45)); }, { passive: false });
 tela.addEventListener('contextmenu', e => e.preventDefault());
 tela.addEventListener('pointerdown', e => {
   if (!jogando || painel) return; ligar();
@@ -97,10 +101,11 @@ let puxando = false;
 function leControles(dt) {
   const k = c => tecla.has(c); let x = stick.x, y = -stick.y;
   if (!painel) { x += (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')); y += (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')); } else x = y = 0;
-  // W e S juntos: pedala e puxa o guidão, a frente sobe
-  let emp = !painel && (k('KeyW') || k('ArrowUp')) && (k('KeyS') || k('ArrowDown')); if (emp) y = 1;
+  let emp = false;
   const m = hypot(x, y); if (m > 1) { x /= m; y /= m; }
-  const s = sin(C.yaw), c = cos(C.yaw), i = eu.input; i.mx = s * y - c * x; i.mz = c * y + s * x; i.drift = !painel && (k('KeyQ') || k('KeyE'));
+  const s = sin(C.yaw), c = cos(C.yaw), i = eu.input; i.mx = s * y - c * x; i.mz = c * y + s * x; i.drift = !painel && !!derrapa && k(derrapa);
+  // no drift, W abre a curva, o lado contrário abre mais ainda, e sem nenhum dos dois ela fecha
+  i.arco = i.drift ? VIRA[derrapa] : 0; i.abre = !i.drift ? 0 : Object.keys(VIRA).some(c => VIRA[c] === -i.arco && k(c)) ? 2 : k('KeyW') || k('ArrowUp') ? 1 : 0; if (i.drift && !hypot(x, y)) i.mx = sin(eu.rumo), i.mz = cos(eu.rumo);
   // no toque, puxar o controle para trás com a bike embalada empina em vez de dar meia-volta
   if (toque && stick.id !== null && eu.modo === 'bike' && hypot(i.mx, i.mz) > .7) {
     let d = abs((atan2(i.mx, i.mz) - eu.rumo) % (2 * PI)); if (d > PI) d = 2 * PI - d;
@@ -229,7 +234,7 @@ function hud() {
   const bt = a => document.querySelector(`#acoes [data-a=${a}]`), pau = ajuda.golpe === 'pau';
   bt('ataca').style.setProperty('--cd', max(0, pau ? eu.cdPau / .8 : eu.cdChute / CFG.esperaChute)); bt('ataca').className = pau ? 'pau' : ''; $('#tAtaca').textContent = pau ? 'Jogar pau' : 'Chutar'; $('#nPau').textContent = eu.paus; $('#nPau').hidden = !eu.paus;
   bt('turbo').style.setProperty('--cd', eu.tTurbo > 0 ? 0 : 1 - eu.turbo); bt('turbo').className = eu.modo !== 'bike' || eu.lento > 0 ? 'fora' : eu.turbo >= 1 ? 'cheio' : '';
-  bt('pulo').style.setProperty('--cd', eu.emp > .1 ? min(1, eu.emp / CFG.empinaCai) : 0); bt('pulo').className = eu.emp > CFG.empinaSegura - .4 ? 'perigo' : eu.emp > .1 ? 'empina' : ''; if (eu.emp > CFG.empinaSegura - .4 && !avisouEmp) { avisouEmp = true; vibra(60); avisa('Solta!', 'ruim'); } if (!eu.emp) avisouEmp = false; $('#tPulo').textContent = eu.emp > CFG.empinaSegura - .4 ? 'Solta!' : 'Pulo'; bt('drift').className = ['', 'cheio', 'n2', 'n3'][eu.drift ? max(1, J.nivelDrift(eu)) : 0];
+  bt('pulo').style.setProperty('--cd', eu.emp > .1 ? min(1, eu.emp / CFG.empinaCai) : 0); bt('pulo').className = eu.emp > CFG.empinaSegura - .4 ? 'perigo' : eu.emp > .1 ? 'empina' : ''; if (eu.emp > CFG.empinaSegura - .4 && !avisouEmp) { avisouEmp = true; vibra(60); avisa(eu.roda ? 'Rode para a frente!' : 'Solta!', 'ruim'); } if (!eu.emp) avisouEmp = false; $('#tPulo').textContent = !eu.roda && eu.emp > CFG.empinaSegura - .4 ? 'Solta!' : 'Pulo'; bt('drift').className = ['', 'cheio', 'n2', 'n3'][eu.drift ? max(1, J.nivelDrift(eu)) : 0];
   bt('linha').className = !eu.linhas ? 'fora' : J.novoBeco(eu) ? 'pronto' : ''; $('#tBike').textContent = eu.modo === 'bike' ? 'A pé' : 'Bike';
   $('#folego').firstChild.style.transform = `scaleX(${eu.folego})`; $('#folego').className = eu.cansado ? 'cansado' : '';
 }
@@ -272,7 +277,7 @@ function relatorio() {
 }
 function menu(P) {
   const r = relatorio(), aj = [['maxPedidos', 'Pedidos ao mesmo tempo', 1, 12, 1, v => v], ['agressao', 'Agressividade dos bots', 0, 2.5, .1, v => Math.round(v * 100) + '%'], ['turboRecarga', 'Recarga do turbo', 2, 16, 1, v => v + ' s'], ['pesoCarga', 'Velocidade de quem carrega', .6, 1.1, .02, v => Math.round(v * 100) + '%'], ['festaIntervalo', 'Tempo entre eventos', 20, 300, 10, v => v + ' s'], ['segPorHora', 'Duração de uma hora', 2, 60, 1, v => v + ' s']];
-  P.innerHTML = `<h2>Pausa</h2><p>Protótipo para validar o loop. Os números abaixo contam só esta sessão.</p><div class="linhaBot eventos"><button class="bot" data-ev="pizza">Começar a Hora da Pizza</button><button class="bot" data-ev="bolo">Começar o pedido especial</button></div><div class="duas">${Object.entries(r).map(([t, l]) => `<div><h3>${t}</h3><dl>${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`).join('')}</div><div class="duas"><div><h3>Ajustes de teste</h3>${aj.map(([k, t, a, b, s, f]) => `<label>${t}<output>${f(CFG[k])}</output><input type="range" id="aj-${k}" min="${a}" max="${b}" step="${s}" value="${CFG[k]}"></label>`).join('')}</div><div><h3>Como funciona</h3><dl class="pcs"><dt>Roubar</dt><dd>encoste correndo, é automático</dd><dt>Atacar</dt><dd>${toque ? 'perto chuta, longe joga o pau' : 'esquerdo chuta, direito mira o pau'}</dd><dt>Turbo</dt><dd>segure para a frente e mantenha o embalo</dd><dt>Pulo</dt><dd>escapa de chute, puxão e linha</dd><dt>Empinar</dt><dd>${toque ? 'puxe o controle para trás' : 'segure W e S'}: enche o turbo</dd><dt>Drift</dt><dd>${toque ? 'vire forte em velocidade' : 'segure Q ou E na curva'} e ganhe impulso</dd><dt>Guarda</dt><dd>só pega quem bate à toa (mira cinza)</dd><dt>Linha</dt><dd>solta atrás de você no beco</dd><dt>A pé</dt><dd>chuta mais longe e vê linhas</dd><dt>Círculo amarelo</dt><dd>o morador vê brigas</dd><dt>Círculo verde</dt><dd>entrega garantida</dd></dl></div></div><div class="linhaBot"><button class="bot" id="copiar">Copiar relatório</button><button class="bot leve" id="som">${som.mudo ? 'Ligar som' : 'Desligar som'}</button><button class="bot leve" id="zerar">Zerar progresso</button></div>`;
+  P.innerHTML = `<h2>Pausa</h2><p>Protótipo para validar o loop. Os números abaixo contam só esta sessão.</p><div class="linhaBot eventos"><button class="bot" data-ev="pizza">Começar a Hora da Pizza</button><button class="bot" data-ev="bolo">Começar o pedido especial</button></div><div class="duas">${Object.entries(r).map(([t, l]) => `<div><h3>${t}</h3><dl>${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`).join('')}</div><div class="duas"><div><h3>Ajustes de teste</h3>${aj.map(([k, t, a, b, s, f]) => `<label>${t}<output>${f(CFG[k])}</output><input type="range" id="aj-${k}" min="${a}" max="${b}" step="${s}" value="${CFG[k]}"></label>`).join('')}</div><div><h3>Como funciona</h3><dl class="pcs"><dt>Roubar</dt><dd>encoste correndo, é automático</dd><dt>Atacar</dt><dd>${toque ? 'perto chuta, longe joga o pau' : 'esquerdo chuta, direito mira o pau'}</dd><dt>Turbo</dt><dd>segure para a frente e mantenha o embalo</dd><dt>Pulo</dt><dd>escapa de chute, puxão e linha</dd><dt>Empinar</dt><dd>${toque ? 'puxe o controle para trás' : 'rode a rodinha do mouse para trás'}: enche o turbo</dd><dt>Drift</dt><dd>${toque ? 'vire forte em velocidade' : 'dois toques no A ou no D e segure'} e ganhe impulso</dd><dt>Guarda</dt><dd>só pega quem bate à toa (mira cinza)</dd><dt>Linha</dt><dd>solta atrás de você no beco</dd><dt>A pé</dt><dd>chuta mais longe e vê linhas</dd><dt>Círculo amarelo</dt><dd>o morador vê brigas</dd><dt>Círculo verde</dt><dd>entrega garantida</dd></dl></div></div><div class="linhaBot"><button class="bot" id="copiar">Copiar relatório</button><button class="bot leve" id="som">${som.mudo ? 'Ligar som' : 'Desligar som'}</button><button class="bot leve" id="zerar">Zerar progresso</button></div>`;
   P.querySelectorAll('[data-ev]').forEach(b => { b.disabled = J.festa.fase !== 'espera'; b.onclick = () => { J.chamaFesta(b.dataset.ev); fecha(); }; });
   aj.forEach(([k, , , , , f]) => { const i = $('#aj-' + k); i.oninput = () => { CFG[k] = +i.value; if (k === 'festaIntervalo' && J.festa.fase === 'espera') J.festa.t = min(J.festa.t, CFG[k]); i.previousElementSibling.textContent = f(CFG[k]); }; });
   $('#copiar').onclick = async e => { const b = e.currentTarget, t = Object.entries(relatorio()).map(([t, l]) => t + '\n' + l.map(x => '  ' + x.join(': ')).join('\n')).join('\n') + `\nAjustes: pedidos ${CFG.maxPedidos}, agressividade ${CFG.agressao}, carga ${CFG.pesoCarga}, turbo ${CFG.turboRecarga}s`; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { b.textContent = 'Não deu para copiar aqui'; } };

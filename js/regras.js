@@ -14,7 +14,7 @@ export const CFG = {
   folegoCarga: 1.7,         // e cansa mais rápido
   turboVel: 1.75, turboDura: 1.6, turboRecarga: 8, // arranque da bike; pegar um pedido recarrega na hora
   // manobras: pular passa por cima de linha e chute; empinar enche o turbo; derrapar carrega um impulso que solta no fim da curva
-  pulo: 6.4, gravidade: 18, alturaEsquiva: 0.35, empinaSegura: 2, empinaCai: 2.7, empinaTurbo: 0.34, driftVel: 7, driftGiro: 2.1, driftNivel: [0.32, 0.85, 1.5], miniDura: [0.6, 1.1, 1.7], miniVel: 1.5,
+  pulo: 6.4, gravidade: 18, alturaEsquiva: 0.35, empinaSegura: 2, empinaCai: 2.7, empinaTurbo: 0.34, driftVel: 7, driftGiro: 2.1, driftNivel: [0.32, 0.85, 1.5], arcoEntra: 4, arco: [2.4, 1.1, 0.3], rodaCai: 0.45, rodaTomba: 0.9, miniDura: [0.6, 1.1, 1.7], miniVel: 1.5,
   segPorHora: 30, // relógio do bairro
   // embalo: quem segura para a frente depois do turbo continua acima da velocidade normal
   embalo: 0.42, embaloFica: 0.16, embaloDura: 5,
@@ -387,22 +387,29 @@ export function criarJogo(mundo, { rnd = Math.random, salvo = {} } = {}) {
     // no ar
     if (a.y > 0) { a.vy -= CFG.gravidade * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = a.vy = 0; emite('pousou', { a }); } } else if (a.cdPulo > 0) a.cdPulo -= dt;
     // empinada: enche o turbo, mas passar do ponto derruba
-    const emp = i.empina && a.modo === 'bike' && a.v > 3 && a.y === 0 && a.caido <= 0 && a.lento <= 0 && a.tTurbo <= 0 && a.mini <= 0;
-    if (emp) { a.emp += dt; if (a.emp > 0.25) a.turbo = min(1, a.turbo + CFG.empinaTurbo * dt); if (a.emp > CFG.empinaCai) { tomba(a); return; } } else a.emp = max(0, min(a.emp, 1) - dt * 5);
+    const podeEmp = a.modo === 'bike' && a.v > 3 && a.y === 0 && a.caido <= 0 && a.lento <= 0 && a.tTurbo <= 0 && a.mini <= 0, emp = i.empina && podeEmp;
+    // na rodinha do mouse quem controla a altura é o jogador: a frente desce sozinha, mas depois do ponto de equilíbrio tomba para trás
+    if (a.roda && i.drift) a.emp = 0;
+    if ((i.puxa || a.roda) && podeEmp && !i.drift) {
+      const q = max(-5 * dt, min(5 * dt, i.puxa || 0)); i.puxa = abs(i.puxa - q) < 1e-6 ? 0 : i.puxa - q;
+      a.emp = max(0, a.emp + q + (a.emp > CFG.empinaSegura ? CFG.rodaTomba : -CFG.rodaCai) * dt); a.roda = a.emp > 0; if (!a.roda) i.puxa = max(0, i.puxa);
+      if (a.emp > 0.25) a.turbo = min(1, a.turbo + CFG.empinaTurbo * dt); if (a.emp > CFG.empinaCai) { a.roda = false; i.puxa = 0; tomba(a); return; }
+    } else if (a.roda = false, i.puxa = 0, emp) { a.emp += dt; if (a.emp > 0.25) a.turbo = min(1, a.turbo + CFG.empinaTurbo * dt); if (a.emp > CFG.empinaCai) { tomba(a); return; } } else a.emp = max(0, min(a.emp, 1) - dt * 5);
     if (a.tTurbo > 0 || a.mini > 0) a.embalo = 1;
     else if (a.embalo > 0) a.embalo = a.modo !== 'bike' || a.caido > 0 || a.lento > 0 || a.v < 4 ? 0 : mag > 0.85 ? max(0.01, a.embalo - dt / CFG.embaloDura) : max(0, a.embalo - dt * 1.5);
     // drift: começa virando com a tecla e dura enquanto ela fica apertada; soltar com carga dá um impulso
     const dq = mag > 0.05 ? dif(quer, a.rumo) : 0, pode = i.drift && a.modo === 'bike' && a.v > (a.drift ? 4 : CFG.driftVel) && a.y === 0 && a.emp === 0 && a.caido <= 0 && a.lento <= 0, vinha = a.drift;
-    a.drift = pode && (vinha || abs(dq) > 0.2);
-    if (a.drift) { if (!vinha) a.giro = 0; const antes = J.nivelDrift(a); if (abs(dq) > 0.12) a.giro += dt; if (J.nivelDrift(a) > antes) emite('carregou', { a, n: antes + 1 }); }
+    // i.arco (teclado): 1 esquerda, -1 direita. A bike varre a curva como num kart, em vez de apontar para uma direção
+    a.drift = pode && (vinha || !!i.arco || abs(dq) > 0.2);
+    if (a.drift) { if (!vinha) a.giro = 0; const antes = J.nivelDrift(a); if (i.arco || abs(dq) > 0.12) a.giro += dt; if (J.nivelDrift(a) > antes) emite('carregou', { a, n: antes + 1 }); }
     else if (vinha) { const n = J.nivelDrift(a); a.giro = 0; if (n && a.modo === 'bike' && a.caido <= 0 && a.lento <= 0) { a.mini = CFG.miniDura[n - 1]; a.stats.drifts++; emite('impulso', { a, n }); } }
     if (a.modo === 'bike') {
       const V = VEICULOS[a.veic], mt = a.mini > 0, tb = a.tTurbo > 0 || mt, topo = V.vel * (a.bolo ? CFG.boloPeso * peso * (tb ? CFG.boloTurbo : 1) : tb ? (a.tTurbo > 0 ? CFG.turboVel : CFG.miniVel) : max(corre ? 1.32 : 1, a.embalo > 0 ? 1 + CFG.embaloFica + (CFG.embalo - CFG.embaloFica) * a.embalo : 1) * peso * (a.pedido ? CFG.pesoCarga : max(0.6, 1 - a.pizzas * CFG.pesoPizza)));
       let alvoV = tb ? topo : topo * mag;
       if (mag > 0.05) {
-        const d = dq;
+        const arco = a.drift && i.arco, d = arco ? arco * 0.6 : dq;
         const gira = (5 - 2.4 * min(1, a.v / 14)) * (a.drift ? CFG.driftGiro : 1) * (a.y > 0 ? 0.35 : a.emp > 0.2 ? 0.5 : 1);
-        a.rumo += max(-gira * dt, min(gira * dt, d)); a.curva = d;
+        a.rumo += arco ? arco * (a.giro < 0.18 ? CFG.arcoEntra : CFG.arco[i.abre || 0]) * dt : max(-gira * dt, min(gira * dt, d)); a.curva = d;
         if (a.drift) alvoV *= 0.92; else if (abs(d) > 1) alvoV *= 0.4; else if (abs(d) > 0.5) alvoV *= 0.75;
       } else a.curva = 0;
       a.v += max(-(mag > 0.05 || tb ? 16 : 9) * dt, min(V.acel * (tb ? 4 : 1) * dt, alvoV - a.v));

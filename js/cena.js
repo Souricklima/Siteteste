@@ -269,7 +269,7 @@ export function criarCena(canvas, J) {
       if (f.bike.veic !== a.veic) { S.remove(f.bike); f.bike = fazBike(a.veic); f.bike.veic = a.veic; S.add(f.bike); }
       f.r = ang(f.r ?? a.rumo, a.rumo, min(1, 18 * dt)); 
       // empinada gira em volta da roda de trás; no pulo a frente acompanha a subida
-      const we = a.emp > 0 ? min(.8, a.emp * 3) + max(0, a.emp - CFG.empinaSegura) * .7 : a.y > 0 ? max(-.3, min(.35, a.vy * .06)) : 0; f.w = (f.w || 0) + (we - (f.w || 0)) * min(1, 14 * dt); const wy = a.emp > 0 ? .62 * sin(f.w) : 0;
+      const we = a.roda ? min(1.15, a.emp * .42) : a.emp > 0 ? min(.8, a.emp * 3) + max(0, a.emp - CFG.empinaSegura) * .7 : a.y > 0 ? max(-.3, min(.35, a.vy * .06)) : 0; f.w = (f.w || 0) + (we - (f.w || 0)) * min(1, 14 * dt); const wy = a.emp > 0 ? .62 * sin(f.w) : 0;
       f.g.position.set(a.x, a.y + wy, a.z); f.g.rotation.set(0, f.r, 0); if (bike) f.g.rotateX(-f.w); f.inc = (f.inc || 0) + ((bike ? max(-.45, min(.45, -(a.curva || 0) * a.v * (a.drift ? .1 : .06))) : 0) - (f.inc || 0)) * min(1, 9 * dt);
       f.deita = (f.deita || 0) + ((a.caido > .25 ? 1 : 0) - (f.deita || 0)) * min(1, 14 * dt); f.fase += a.v * dt * (bike ? 1.1 : 1.9);
       const s = sin(f.fase * 1.6), c = f.corpo; c.rotation.set(-f.deita * 1.5 + (bike ? .28 : a.v * .015), 0, f.inc); c.position.y = bike ? .32 : f.deita * .3 + Math.abs(s) * min(.09, a.v * .012); c.position.z = bike ? -.3 : 0;
